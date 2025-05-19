@@ -47,91 +47,115 @@ For `n` units, the circuit is encoded as a vector of length `2n + 1`:
 
 ---
 
+## 🧠 Fitness Evaluation Strategy
+
+Each circuit is scored based on:
+- **Revenue** from correctly sorted valuable materials (e.g., Palusznium in Palusznium outlet)
+- **Penalties** for:
+  - Waste in either output stream
+  - Valuable material in the wrong stream
+
+Final `Fitness = Revenue - Penalty`, with:
+- Penalties added for incorrectly sorted output or failed convergence
+- Tailings stream incurs no reward or penalty
+
+---
+
+## 📟 Core Interfaces
+
+**Circuit Validity Check:**
+
+```cpp
+bool Check_Validity(int vector_size, int* circuit_vector);
+```
+
+**Circuit Evaluation (Fitness):**
+
+```cpp
+double Evaluate_Circuit(int vector_size, int* circuit_vector,
+                        int parameter_size, double* volume_parameters,
+                        double tolerance, int max_iterations);
+```
+
+---
+
 ## 👥 Team Structure & Responsibilities
 
-Our team is divided into four subteams, each focused on a specific module. These modules are independently developed but designed to integrate seamlessly through agreed data structures (e.g., circuit vector, unit flow data).
-
-| Team                     | Members | Responsibilities                                                                                       |
-|--------------------------|---------|--------------------------------------------------------------------------------------------------------|
-| **A: Genetic Algorithm** | 2       | - Implement core GA loop (selection, crossover, mutation)<br> - Integrate fitness calls from the simulator<br> - Support configuration of hyperparameters (`Config.h`)<br> - Implement continuous GA support (optional): extend with `βᵢ` floats for volume scaling<br> - Parallelize circuit evaluation using OpenMP (optional)<br> - Test GA using mock fitness before integration<br> - Provide convergence plots and performance stats for `EXPERIMENT_LOG.md` |
-| **B: Simulator**         | 2       | - Build mass balance simulator for steady-state flow<br> - Use successive substitution with convergence threshold<br> - Implement kinetic model using residence time and rate constants<br> - Calculate monetary fitness value (including penalties)<br> - Handle divergence gracefully and penalize non-converging circuits<br> - Interface: `Evaluate_Circuit(...)` function for use by GA |
-| **C: Validity Checker**  | 2       | - Implement fast validity checks before simulation:<br>   ▸ No self-recycle<br>   ▸ All units reachable from feed<br>   ▸ At least 2 outputs reachable<br> - Use recursive graph traversal with cycle detection<br> - Provide `Check_Validity(...)` function<br> - Provide diagnostics for invalid structures<br> - Create tests for intentionally broken circuits |
-| **D: Visualization**     | 2       | - Convert circuit vector into directed graphs using Graphviz (`plot.py`)<br> - Optionally use `cplot.cpp` bridge for C++ pipeline<br> - Annotate with stream connections and performance metrics<br> - Export high-resolution images for results and presentation<br> - Include visual samples of optimal and invalid circuits<br> - Assist with final `PRESENTATION.md` slides and visuals |
+| Team                     | Members | Responsibilities                                                                                                                                                                                                                                                              |
+| ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A: Genetic Algorithm** | 2       | - Core GA loop: selection, crossover, mutation<br> - Elitism and fitness-based selection<br> - Hyperparameter support via `Config.h`<br> - Continuous GA (optional): `βᵢ` per unit<br> - Parallel evaluation via OpenMP (optional)<br> - Convergence tracking and tuning logs |
+| **B: Simulator**         | 2       | - Mass balance simulation<br> - Kinetics via residence time<br> - Iterative solver with convergence checks<br> - Fitness evaluation with revenue/penalty logic                                                                                                                |
+| **C: Validity Checker**  | 2       | - Detect structural issues (unreachable units, loops, single-output circuits)<br> - Recursive traversal and tagging<br> - Invalid circuit diagnostics and tests                                                                                                               |
+| **D: Visualization**     | 2       | - Graph rendering of circuit layout (`plot.py`)<br> - Optional: bridge via `cplot.cpp`<br> - Visual diagnostics for valid/invalid circuits<br> - Animated or comparative graphs for presentation                                                                              |
 
 ---
 
 ## 📦 Team Deliverables Summary
 
-| Deliverable                                | Owner(s)         |
-|--------------------------------------------|------------------|
-| `Genetic_Algorithm.cpp/h`                  | Team A           |
-| `run_experiments.cpp`                      | Team A & B       |
-| `Config.h/cpp`                             | All Teams        |
-| `Evaluate_Circuit(...)`                    | Team B           |
-| `Check_Validity(...)`                      | Team C           |
-| `plot.py`, `cplot.cpp`                     | Team D           |
-| `test_*.cpp` unit tests                    | Each Team        |
-| `PRESENTATION.md`                          | All Teams        |
-| `EXPERIMENT_LOG.md`, `DESIGN_NOTES.md`     | Team A & B       |
+| Deliverable                            | Owner(s)   |
+| -------------------------------------- | ---------- |
+| `Genetic_Algorithm.cpp/h`              | Team A     |
+| `run_experiments.cpp`                  | Team A & B |
+| `Config.h/cpp`                         | All Teams  |
+| `Evaluate_Circuit(...)`                | Team B     |
+| `Check_Validity(...)`                  | Team C     |
+| `plot.py`, `cplot.cpp`                 | Team D     |
+| `test_*.cpp` unit tests                | Each Team  |
+| `PRESENTATION.md`                      | All Teams  |
+| `EXPERIMENT_LOG.md`, `DESIGN_NOTES.md` | Team A & B |
 
 ---
 
 ## 🛠️ GitHub Management & Workflow
 
-We use GitHub to coordinate development, manage code quality, and track progress.
-
 ### 🔄 Branching Model
 
-- `main` — Stable, production-ready code (merge only after review)
-- `dev` — Staging/integration branch for tested work
-- `feature/<module>-<short-name>` — Feature branches per team (e.g. `feature/ga-crossover`, `feature/validity-check`)
+* `main` — Stable, reviewed code
+* `dev` — Integration branch
+* `feature/<module>-<task>` — Active development branches
 
-### 📂 Example Feature Branches
+### 📂 Sample Feature Branches
 
-| Branch Name               | Team     | Purpose                        |
-|---------------------------|----------|--------------------------------|
-| `feature/ga-core`         | A        | GA core loop, mutation, crossover |
-| `feature/sim-kernels`     | B        | Kinetic models, unit flows     |
-| `feature/validity-core`   | C        | Graph traversal, cycle detection |
-| `feature/vis-render`      | D        | Circuit graph rendering        |
+| Branch Name             | Team | Purpose                           |
+| ----------------------- | ---- | --------------------------------- |
+| `feature/ga-core`       | A    | Core GA loop, mutation, crossover |
+| `feature/sim-engine`    | B    | Kinetics, mass balance solver     |
+| `feature/validity-core` | C    | Traversal, loop checks            |
+| `feature/vis-output`    | D    | Graphviz visuals                  |
 
 ### 🧾 Issues & Labels
 
-Use GitHub Issues to log tasks, bugs, and improvements.
+Use GitHub Issues with tags:
 
-**Label your issues with:**
-- `module: GA`, `module: SIM`, `module: VAL`, `module: VIS`
-- `type: enhancement`, `type: bug`, `type: test`, `type: docs`
-- `status: to-do`, `status: in-progress`, `status: in-review`, `status: complete`
+* `module: GA`, `module: SIM`, `module: VAL`, `module: VIS`
+* `type: enhancement`, `type: bug`, `type: test`, `type: docs`
+* `status: to-do`, `in-progress`, `in-review`, `done`
 
-### ✅ Pull Request Guidelines
+### ✅ Pull Requests
 
-- PRs go from `feature/*` → `dev`
-- All PRs must include:
-  - A clear title and summary of changes
-  - Reference to the issue(s) they resolve
-  - Checklist of implemented features/tests
-- PRs must be reviewed by **at least one other team member** before merging
+* All PRs target `dev`, require review, and must:
 
-### 🗂️ GitHub Projects (Kanban Board)
+  * Summarize changes
+  * Reference issues
+  * Include test results
 
-We use a GitHub **Project Board** to track tasks. Columns:
+### 📊 GitHub Projects Board
 
-- 📥 To Do
-- 🛠️ In Progress
-- 🔍 In Review
-- ✅ Done
+Columns:
 
-Cards are linked to issues and can be filtered by label or team.
+* 📥 To Do
+* 🛠 In Progress
+* 🧪 In Review
+* ✅ Done
 
 ---
 
 ## 💡 Additional Tips
 
-- Use `docs/EXPERIMENT_LOG.md` to track performance benchmarks and tuning decisions.
-- Use `docs/DESIGN_NOTES.md` to log assumptions, data formats, and vector structure decisions.
-- Create visualizations frequently to debug structure and flow correctness.
-- Document all core functions and interfaces clearly in `.h` files for easier collaboration.
+* Use `EXPERIMENT_LOG.md` to record tuning tests
+* Document assumptions in `DESIGN_NOTES.md`
+* Agree on vector formats before module integration
+* Visuals are critical for debugging and presentation
 
 ---
 
@@ -184,30 +208,58 @@ acs-palusznium-rush-pentlandite/
 
 ## 🧠 Genetic Algorithm Configuration
 
-These parameters are configured in `Config.h`:
+Editable in `Config.h`:
 
 * `POPULATION_SIZE`
 * `MUTATION_RATE`
 * `CROSSOVER_PROBABILITY`
 * `MAX_GENERATIONS`
 * `FITNESS_THRESHOLD`
-* `USE_CONTINUOUS_GA` (optional toggle)
+* `USE_CONTINUOUS_GA` (for `βᵢ` scaling)
 
-You can tune these in `run_experiments.cpp` or pass via a config file if extended.
+All hyperparameters can also be passed or modified in `run_experiments.cpp`.
 
 ---
 
 ## 🧪 Testing Strategy
 
-* Write test cases under `tests/`
-* Each module must include:
+* Unit tests for all core modules in `tests/`
+* Validate on hand-built vectors
+* Include:
 
-  * Interface-level tests
-  * Integration tests with circuit vectors
-  * Tests for convergence failures and degenerate circuits
-* Use `ctest` via CMake to automate builds
-
+  * Validity logic tests
+  * Convergence & divergence tests
+  * Fitness edge cases (e.g., misrouted valuable material)
+* Use `ctest` or build automation
 
 ---
+
+## 🏆 Optional Enhancements (Bonus Marks)
+
+Aim for additional marks by implementing:
+
+* **Continuous GA support** (`βᵢ` vector for volumes)
+* **Dual-vector optimization** (discrete + continuous)
+* **OpenMP parallelization** of evaluation loop
+* **Parameter sensitivity analysis** (e.g., changing prices)
+* **Design recommendations** based on patterns found
+* **Animated or layered visualizations** of circuit evolution
+
+---
+
+## 🎥 Final Presentation (20 Marks)
+
+Your group must record a 15-minute video aimed at a non-technical client. It should clearly cover:
+
+* Project goal and methodology
+* Overview of genetic algorithm implementation
+* Base case results (10 units, default economics)
+* Convergence and tuning analysis
+* How design changes with economics
+* Visual demonstrations of results and insights
+* Strengths and limitations of your approach
+
+---
+
 
 
