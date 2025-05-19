@@ -7,7 +7,7 @@ void test_compute_output_streams() {
     CUnit unit;
 
     // Input: Palusznium, Gormanium, Waste
-    unit.input_stream = {10.0, 5.0, 100.0};
+    unit.input_stream = {8.0, 12.0, 80.0};
     unit.volume = 10.0;
 
     std::array<double, MATERIAL_COUNT> rate_constants = {0.008, 0.004, 0.0005};
