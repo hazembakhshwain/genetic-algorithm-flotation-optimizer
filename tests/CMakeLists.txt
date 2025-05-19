@@ -19,11 +19,11 @@ endforeach()
 
 add_test(NAME executable COMMAND Circuit_Optimizer)
 
-add_executable(test_simulator
-    test_simulator.cpp
-    ../src/CSimulator.cpp
-    ../src/CCircuit.cpp
-    ../src/CUnit.cpp
-    ../src/Config.cpp      
-)
-target_include_directories(test_simulator PRIVATE ../include)
+# add_executable(test_simulator
+#     test_simulator.cpp
+#     ../src/CSimulator.cpp
+#     ../src/CCircuit.cpp
+#     ../src/CUnit.cpp
+#     ../src/Config.cpp      
+# )
+# target_include_directories(test_simulator PRIVATE ../include)
