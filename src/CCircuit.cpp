@@ -4,8 +4,6 @@
 #include <CUnit.h>
 #include <CCircuit.h>
 
-#include <functional>
-
 Circuit::Circuit(int num_units){
   this->units.resize(num_units);
 }
@@ -50,7 +48,6 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
     }
 
     // 4. Reachability from feed
-
     for (int i = 0; i < N; ++i) {
         units[i].mark = false;
     }
@@ -59,25 +56,27 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
         if (!units[i].mark) return false;
     }
 
-    // 5. Exit diversity: each unit must be able to reach at least two of
-    //    {Palusznium (N), Gormanium (N+1), Tails (N+2)}
-    for (int i = 0; i < N; ++i) {
-        std::vector<bool> seen_unit(N, false);
+    // 5. Exit diversity: each unit must reach at least two of {N, N+1, N+2}
+    for (int start = 0; start < N; ++start) {
+        for (int k = 0; k < N; ++k) {
+            units[k].mark = false;
+        }
+        
+        mark_units(start);
+
         bool seenA = false, seenB = false, seenT = false;
-        std::function<void(int)> dfs2 = [&](int idx) {
-            if (idx < 0) return;
-            if (idx < N) {
-                if (seen_unit[idx]) return;
-                seen_unit[idx] = true;
-                dfs2(units[idx].conc_num);
-                dfs2(units[idx].tails_num);
-            } else {
-                if      (idx == N)   seenA = true;
-                else if (idx == N+1) seenB = true;
-                else if (idx == N+2) seenT = true;
-            }
-        };
-        dfs2(i);
+        
+        for (int j = 0; j < N; ++j) {
+            if (!units[j].mark) continue;
+            int c = units[j].conc_num;
+            int t = units[j].tails_num;
+            if      (c == N)   seenA = true;
+            else if (c == N+1) seenB = true;
+            else if (c == N+2) seenT = true;
+            if      (t == N)   seenA = true;
+            else if (t == N+1) seenB = true;
+            else if (t == N+2) seenT = true;
+        }
         int count = (seenA ? 1 : 0) + (seenB ? 1 : 0) + (seenT ? 1 : 0);
         if (count < 2) return false;
     }
