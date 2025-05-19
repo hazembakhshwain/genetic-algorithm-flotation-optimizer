@@ -32,11 +32,11 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
         units[i].tails_num = circuit_vector[1 + 2*i + 1];
     }
 
-    // 2. Index range check: each conc/tails target must be in [0, N+2)
+    // 2. Index range check: each conc/tails target must be in [0, N+3)
     for (int i = 0; i < N; ++i) {
         int c = units[i].conc_num;
         int t = units[i].tails_num;
-        if (c < 0 || c >= N+2 || t < 0 || t >= N+2) {
+        if (c < 0 || c >= N+3 || t < 0 || t >= N+3) {
             return false;
         }
     }
@@ -50,21 +50,17 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
     }
 
     // 4. Reachability from feed
-    std::vector<bool> visited(N, false);
-    std::function<void(int)> dfs = [&](int idx) {
-        if (idx < 0 || idx >= N) return;
-        if (visited[idx]) return;
-        visited[idx] = true;
-        dfs(units[idx].conc_num);
-        dfs(units[idx].tails_num);
-    };
-    dfs(feed_idx);
+
     for (int i = 0; i < N; ++i) {
-        if (!visited[i]) return false;
+        units[i].mark = false;
+    }
+    mark_units(feed_idx);
+    for (int i = 0; i < N; ++i) {
+        if (!units[i].mark) return false;
     }
 
     // 5. Exit diversity: each unit must be able to reach at least two of
-    //    {Palusznium (N), Gormanium (N+1), Tails (>= N+2)}
+    //    {Palusznium (N), Gormanium (N+1), Tails (N+2)}
     for (int i = 0; i < N; ++i) {
         std::vector<bool> seen_unit(N, false);
         bool seenA = false, seenB = false, seenT = false;
@@ -78,7 +74,7 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
             } else {
                 if      (idx == N)   seenA = true;
                 else if (idx == N+1) seenB = true;
-                else                 seenT = true;
+                else if (idx == N+2) seenT = true;
             }
         };
         dfs2(i);
@@ -93,9 +89,23 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector,
                               int num_parameters, double *parameters)
                               
 {
+  // 1. Validate circuit topology
+  if (!check_validity(vector_size, circuit_vector)) {
+      return false;
+  }
 
-  // Rewrite this to check the validity of the circuit vector
-  // This is a dummy function that checks if the circuit vector is valid
+  // 2. One parameter per unit
+  int N = (vector_size - 1) / 2;
+  if (num_parameters != N) {
+      return false;
+  }
+
+  // 3. Validate each parameter is in [0, 1]
+  for (int i = 0; i < N; ++i) {
+      if (parameters[i] < 0.0 || parameters[i] > 1.0) {
+          return false;
+      }
+  }
 
   return true;
 }
@@ -112,36 +122,11 @@ void Circuit::mark_units(int unit_num) {
   //If conc_num does not point at a circuit outlet recursively call the function
   if (this->units[unit_num].conc_num<this->units.size()) {
     mark_units(this->units[unit_num].conc_num);
-  } else {
-    // ...Potentially do something to indicate that you have seen an exit
   }
   
   //If tails_num does not point at a circuit outlet recursively call the function 
 
   if (this->units[unit_num].tails_num<this->units.size()) {
-    mark_units(this->units[unit_num].tails_num); 
-  } else {
-    // ...Potentially do something to indicate that you have seen an exit
+    mark_units(this->units[unit_num].tails_num);
   }
-}
-
-
-int main() {
-  // Example: 3 units, outlets at index 3 (Palusznium), 4 (Gormanium)
-  // Each unit: {conc_num, tails_num}
-  // Example circuit: unit 0 -> 1, 3; unit 1 -> 2, 4; unit 2 -> 3, 4
-  int circuit_vector[] = {0, 1, 11, 2, 11, 3, 11, 4, 11, 5, 11, 6, 11,
-				7, 11, 8, 11, 9, 11, 10, 11};
-  int vector_size = sizeof(circuit_vector) / sizeof(int);
-
-  Circuit circuit(10);
-  bool valid = circuit.check_validity(vector_size, circuit_vector);
-
-  if (valid) {
-    printf("Circuit is valid.\n");
-  } else {
-    printf("Circuit is invalid.\n");
-  }
-
-  return 0;
 }
