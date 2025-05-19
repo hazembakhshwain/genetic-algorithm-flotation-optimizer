@@ -12,19 +12,27 @@ Circuit::Circuit(int num_units){
 
 bool Circuit::check_validity(int vector_size, int *circuit_vector)
 {
-  // Each pair in circuit_vector represents conc_num and tails_num for a unit
-    if (vector_size % 2 != 0) return false;
-    int N = vector_size / 2;
+    // Must be odd: one feed index + two entries per unit
+    if (vector_size < 3 || (vector_size % 2) != 1) {
+        return false;
+    }
+    int N = (vector_size - 1) / 2;
 
-    // Rebuild internal units
+    // 0. Extract and validate feed target
+    int feed_idx = circuit_vector[0];
+    if (feed_idx < 0 || feed_idx >= N) {
+        return false;
+    }
+
+    // 1. Rebuild internal units from the remaining pairs
     units.clear();
     units.resize(N);
     for (int i = 0; i < N; ++i) {
-        units[i].conc_num  = circuit_vector[2*i];
-        units[i].tails_num = circuit_vector[2*i + 1];
+        units[i].conc_num  = circuit_vector[1 + 2*i];
+        units[i].tails_num = circuit_vector[1 + 2*i + 1];
     }
 
-    // 1. Index range check: each target must be in [0, N+2)
+    // 2. Index range check: each conc/tails target must be in [0, N+2)
     for (int i = 0; i < N; ++i) {
         int c = units[i].conc_num;
         int t = units[i].tails_num;
@@ -33,15 +41,15 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
         }
     }
 
-    // 2. No self-loops and no double-targets to same unit
+    // 3. No self-loops and no dual-target to same unit
     for (int i = 0; i < N; ++i) {
         int c = units[i].conc_num;
         int t = units[i].tails_num;
-        if (c == i || t == i) return false;  // self-loop
-        if (c == t)         return false;  // both streams to same unit
+        if (c == i || t == i) return false;
+        if (c == t)         return false;
     }
 
-    // 3. Reachability from feed (unit 0)
+    // 4. Reachability from feed
     std::vector<bool> visited(N, false);
     std::function<void(int)> dfs = [&](int idx) {
         if (idx < 0 || idx >= N) return;
@@ -50,21 +58,21 @@ bool Circuit::check_validity(int vector_size, int *circuit_vector)
         dfs(units[idx].conc_num);
         dfs(units[idx].tails_num);
     };
-    dfs(0);
+    dfs(feed_idx);
     for (int i = 0; i < N; ++i) {
         if (!visited[i]) return false;
     }
 
-    // 4. Exit diversity for each unit: must reach at least two of
-    //    Palusznium (index N), Gormanium (index N+1), Tails (>=N+2)
+    // 5. Exit diversity: each unit must be able to reach at least two of
+    //    {Palusznium (N), Gormanium (N+1), Tails (>= N+2)}
     for (int i = 0; i < N; ++i) {
-        std::vector<bool> vis2(N, false);
+        std::vector<bool> seen_unit(N, false);
         bool seenA = false, seenB = false, seenT = false;
         std::function<void(int)> dfs2 = [&](int idx) {
             if (idx < 0) return;
             if (idx < N) {
-                if (vis2[idx]) return;
-                vis2[idx] = true;
+                if (seen_unit[idx]) return;
+                seen_unit[idx] = true;
                 dfs2(units[idx].conc_num);
                 dfs2(units[idx].tails_num);
             } else {
@@ -122,10 +130,11 @@ int main() {
   // Example: 3 units, outlets at index 3 (Palusznium), 4 (Gormanium)
   // Each unit: {conc_num, tails_num}
   // Example circuit: unit 0 -> 1, 3; unit 1 -> 2, 4; unit 2 -> 3, 4
-  int circuit_vector[] = {0,1,11,2,11,3,11,4,11,5,11,6,11,7,11,8,11,9,10,11,};
+  int circuit_vector[] = {0, 1, 11, 2, 11, 3, 11, 4, 11, 5, 11, 6, 11,
+				7, 11, 8, 11, 9, 11, 10, 11};
   int vector_size = sizeof(circuit_vector) / sizeof(int);
 
-  Circuit circuit(3);
+  Circuit circuit(10);
   bool valid = circuit.check_validity(vector_size, circuit_vector);
 
   if (valid) {
