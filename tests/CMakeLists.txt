@@ -15,3 +15,9 @@ foreach(TEST IN LISTS Tests)
 endforeach()
 
 add_test(NAME executable COMMAND Circuit_Optimizer)
+
+add_executable(test_unit test_unit.cpp ../src/CUnit.cpp)
+target_include_directories(test_unit PRIVATE ../include)
+
+add_executable(test_circuit test_circuit.cpp ../src/CCircuit.cpp ../src/CUnit.cpp)
+target_include_directories(test_circuit PRIVATE ../include)
