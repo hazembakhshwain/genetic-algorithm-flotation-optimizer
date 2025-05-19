@@ -89,3 +89,7 @@ This document explains the main functions and logic in the [`GeneticAlgorithm`] 
 
 - **Crossover** is applied with probability `crossover_rate` for each pair of parents.
 - **Mutation** is applied independently to each gene of each child with probability `mutation_rate`.
+
+
+- next steps: 
+parallelise, test correctness with real fitness functions and validity functions, unit tests?, hyperparameter tuning, experiment with different mutation types? Plots? 
