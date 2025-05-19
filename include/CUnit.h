@@ -23,4 +23,5 @@ class CUnit {
   
   // Compute output flow based on kinetics
   void compute_output_streams(const std::array<double, MATERIAL_COUNT>& rate_constants);
+
 };
