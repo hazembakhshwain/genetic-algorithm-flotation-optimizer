@@ -120,12 +120,32 @@ void GeneticAlgorithm::validateParameters() {
         throw std::invalid_argument("Mutation rate must be between 0 and 1");
     }
     
-    // Set default bounds if not provided
+    // Set default bounds if not provided - FIXED FOR CIRCUIT PROBLEM
     if (_params.int_bounds.empty() && _int_vector_size > 0) {
-        _params.int_bounds.assign(_int_vector_size, {0, _int_vector_size + 3});
+        _params.int_bounds.resize(_int_vector_size);
+        
+        // For circuit problem: vector has size 2*n+1 where n is number of units
+        // First element: feed destination (should go to units 0 to n-1)
+        // Remaining 2*n elements: concentrate and tailings destinations for each unit
+        //   - Can go to units (0 to n-1) or product streams (n, n+1, n+2)
+        
+        int n_units = (_int_vector_size - 1) / 2;
+        
+        // Feed destination: must point to a unit (0 to n-1)
+        _params.int_bounds[0] = {0, n_units - 1};
+        
+        // Unit outputs: can point to units or product streams (0 to n+2)
+        for (int i = 1; i < _int_vector_size; ++i) {
+            _params.int_bounds[i] = {0, n_units + 2}; // 0 to n+2 inclusive
+        }
     }
+    
+    // Set default real bounds if not provided (for volume parameters 0 to 1)
     if (_params.real_bounds.empty() && _real_vector_size > 0) {
-        _params.real_bounds.assign(_real_vector_size, {1.0, 100.0});
+        _params.real_bounds.resize(_real_vector_size);
+        for (int i = 0; i < _real_vector_size; ++i) {
+            _params.real_bounds[i] = {0.0, 1.0};
+        }
     }
     
     // Validate bounds sizes
@@ -143,11 +163,39 @@ void GeneticAlgorithm::initializePopulation() {
     _population.clear();
     _population.reserve(_params.population_size);
     
-    for (int i = 0; i < _params.population_size; ++i) {
+    int attempts = 0;
+    const int max_attempts = _params.population_size * 10; // Allow multiple attempts
+    
+    for (int i = 0; i < _params.population_size && attempts < max_attempts; ++attempts) {
         std::vector<int> indiv_int(_int_vector_size);
         std::vector<double> indiv_real(_real_vector_size);
 
-        // Initialize with configurable bounds
+        // Initialize integers with bounds
+        for (int j = 0; j < _int_vector_size; ++j) {
+            int min_val = _params.int_bounds[j].first;
+            int max_val = _params.int_bounds[j].second;
+            indiv_int[j] = randint(min_val, max_val + 1);
+        }
+
+        // Initialize reals with bounds
+        for (int j = 0; j < _real_vector_size; ++j) {
+            double min_val = _params.real_bounds[j].first;
+            double max_val = _params.real_bounds[j].second;
+            indiv_real[j] = randreal(min_val, max_val);
+        }
+
+        // Check validity before adding to population
+        if (validateSolution(indiv_int, indiv_real)) {
+            _population.emplace_back(indiv_int, indiv_real);
+            ++i;
+        }
+    }
+    
+    // If we couldn't generate enough valid individuals, fill with random ones
+    while (static_cast<int>(_population.size()) < _params.population_size) {
+        std::vector<int> indiv_int(_int_vector_size);
+        std::vector<double> indiv_real(_real_vector_size);
+
         for (int j = 0; j < _int_vector_size; ++j) {
             int min_val = _params.int_bounds[j].first;
             int max_val = _params.int_bounds[j].second;
@@ -183,7 +231,8 @@ double GeneticAlgorithm::evaluateFitness(const std::vector<int>& int_vec, const 
             return _real_fitness_func(real_copy.size(), real_copy.data());
         }
     } catch (...) {
-        return -std::numeric_limits<double>::infinity();
+        // Return very negative fitness for invalid solutions
+        return -1e9;
     }
 }
 
@@ -216,35 +265,23 @@ std::vector<std::pair<std::vector<int>, std::vector<double>>> GeneticAlgorithm::
     std::vector<std::pair<std::vector<int>, std::vector<double>>> selected;
     selected.reserve(population.size());
     
-    double min_fit = *std::min_element(fitness_scores.begin(), fitness_scores.end());
-    double max_fit = *std::max_element(fitness_scores.begin(), fitness_scores.end());
-
-    // Improved selection with better handling of equal fitness
-    std::vector<double> probabilities(population.size());
+    // Use tournament selection instead of roulette wheel for better performance
+    const int tournament_size = 3;
     
-    if (std::abs(max_fit - min_fit) < std::numeric_limits<double>::epsilon()) {
-        // All fitness values are equal - use uniform selection
-        double uniform_prob = 1.0 / population.size();
-        std::fill(probabilities.begin(), probabilities.end(), uniform_prob);
-    } else {
-        // Normalize fitness values with small bias to prevent zero probabilities
-        double sum = 0.0;
-        const double epsilon = 0.01; // Small bias to ensure no zero probabilities
-        
-        for (size_t i = 0; i < population.size(); ++i) {
-            probabilities[i] = (fitness_scores[i] - min_fit) / (max_fit - min_fit) + epsilon;
-            sum += probabilities[i];
-        }
-        
-        // Normalize probabilities
-        for (size_t i = 0; i < population.size(); ++i) {
-            probabilities[i] /= sum;
-        }
-    }
-
-    std::discrete_distribution<int> dist(probabilities.begin(), probabilities.end());
     for (int i = 0; i < _params.population_size; ++i) {
-        selected.push_back(population[dist(rng)]);
+        int best_idx = randint(0, population.size());
+        double best_fitness = fitness_scores[best_idx];
+        
+        // Tournament selection
+        for (int j = 1; j < tournament_size; ++j) {
+            int candidate_idx = randint(0, population.size());
+            if (fitness_scores[candidate_idx] > best_fitness) {
+                best_idx = candidate_idx;
+                best_fitness = fitness_scores[candidate_idx];
+            }
+        }
+        
+        selected.push_back(population[best_idx]);
     }
     
     return selected;
@@ -256,14 +293,13 @@ std::pair<std::vector<int>, std::vector<double>> GeneticAlgorithm::crossover(
     const std::pair<std::vector<int>, std::vector<double>>& parent1,
     const std::pair<std::vector<int>, std::vector<double>>& parent2
 ) {
-    // Two-point crossover for int vector
+    // Single-point crossover for int vector (better for circuit problem)
     std::vector<int> child_int = parent1.first;
     if (child_int.size() > 1) {
-        int pt1 = randint(1, child_int.size() / 2 + 1);
-        int pt2 = randint(child_int.size() / 2, child_int.size());
-        if (pt1 > pt2) std::swap(pt1, pt2);
+        int crossover_point = randint(1, child_int.size());
         
-        for (int i = pt1; i < pt2 && i < static_cast<int>(parent2.first.size()); ++i) {
+        for (int i = crossover_point; i < static_cast<int>(child_int.size()) && 
+             i < static_cast<int>(parent2.first.size()); ++i) {
             child_int[i] = parent2.first[i];
         }
     }
@@ -286,17 +322,15 @@ GeneticAlgorithm::crossoverPair(
     const std::pair<std::vector<int>, std::vector<double>>& parent1,
     const std::pair<std::vector<int>, std::vector<double>>& parent2
 ) {
-    // Create two children using two-point crossover for int vectors
+    // Single-point crossover for both children
     std::vector<int> child1_int = parent1.first;
     std::vector<int> child2_int = parent2.first;
     
     if (child1_int.size() > 1 && child2_int.size() > 1) {
         int size = std::min(child1_int.size(), child2_int.size());
-        int pt1 = randint(1, size / 2 + 1);
-        int pt2 = randint(size / 2, size);
-        if (pt1 > pt2) std::swap(pt1, pt2);
+        int crossover_point = randint(1, size);
         
-        for (int i = pt1; i < pt2; ++i) {
+        for (int i = crossover_point; i < size; ++i) {
             std::swap(child1_int[i], child2_int[i]);
         }
     }
@@ -326,23 +360,25 @@ std::pair<std::vector<int>, std::vector<double>> GeneticAlgorithm::mutate(
     std::vector<int> mutant_int = individual.first;
     std::vector<double> mutant_real = individual.second;
 
-    // Consistent probability-based mutation for integers
+    // Integer mutation with problem-specific bounds
     for (size_t i = 0; i < mutant_int.size(); ++i) {
         if (randreal(0, 1) < _params.mutation_rate) {
             int min_val = _params.int_bounds[i].first;
             int max_val = _params.int_bounds[i].second;
+            
+            // For circuit problem, use large step mutations since connections are independent
             mutant_int[i] = randint(min_val, max_val + 1);
         }
     }
 
-    // Improved real mutation with Gaussian noise
+    // Real mutation with clipping to bounds
     for (size_t i = 0; i < mutant_real.size(); ++i) {
         if (randreal(0, 1) < _params.mutation_rate) {
             double min_val = _params.real_bounds[i].first;
             double max_val = _params.real_bounds[i].second;
             
-            // Gaussian mutation with 10% standard deviation
-            std::normal_distribution<double> normal(0.0, 0.1 * (max_val - min_val));
+            // Gaussian mutation with adaptive standard deviation
+            std::normal_distribution<double> normal(0.0, 0.1);
             double new_val = mutant_real[i] + normal(rng);
             mutant_real[i] = std::clamp(new_val, min_val, max_val);
         }
@@ -400,18 +436,18 @@ int GeneticAlgorithm::optimize() {
             std::vector<double> fitness_scores(_params.population_size);
             int valid_count = 0;
 
-            // Evaluate fitness and validity
+            // Evaluate fitness and count valid solutions
             for (int i = 0; i < _params.population_size; ++i) {
                 auto& indiv = _population[i];
                 if (!validateSolution(indiv.first, indiv.second)) {
-                    fitness_scores[i] = -1e6;
+                    fitness_scores[i] = -1e9; // Large penalty for invalid solutions
                 } else {
                     fitness_scores[i] = evaluateFitness(indiv.first, indiv.second);
                     ++valid_count;
                 }
             }
 
-            // Elitism: keep best individual
+            // Find best individual in current generation
             int best_idx = std::distance(fitness_scores.begin(), 
                 std::max_element(fitness_scores.begin(), fitness_scores.end()));
             auto best_indiv = _population[best_idx];
@@ -428,6 +464,14 @@ int GeneticAlgorithm::optimize() {
                 _best_real_solution = best_indiv.second;
             }
 
+            // Early termination if no valid solutions found
+            if (valid_count == 0) {
+                if (_params.verbose) {
+                    std::cout << "No valid solutions found in generation " << (gen + 1) << std::endl;
+                }
+                continue;
+            }
+
             // Selection
             auto parents = selectParents(_population, fitness_scores);
 
@@ -438,23 +482,22 @@ int GeneticAlgorithm::optimize() {
             // Elitism: keep the best individual
             next_pop.push_back(best_indiv);
 
-            // Generate offspring
+            // Generate offspring until population is full
             while (static_cast<int>(next_pop.size()) < _params.population_size) {
-                // Select two parents
+                // Select two different parents
                 int p1 = randint(0, parents.size());
                 int p2 = randint(0, parents.size());
                 
-                // Ensure different parents
                 if (parents.size() > 1) {
                     while (p1 == p2) {
                         p2 = randint(0, parents.size());
                     }
                 }
                 
-                // Apply crossover
                 auto child1 = parents[p1];
                 auto child2 = parents[p2];
                 
+                // Apply crossover
                 if (randreal(0, 1) < _params.crossover_rate) {
                     auto [crossed1, crossed2] = crossoverPair(parents[p1], parents[p2]);
                     child1 = crossed1;
@@ -465,33 +508,19 @@ int GeneticAlgorithm::optimize() {
                 child1 = mutate(child1);
                 child2 = mutate(child2);
                 
-                // Add children to next generation (with validity check)
-                if (validateSolution(child1.first, child1.second)) {
-                    next_pop.push_back(child1);
-                }
+                // Add children to next generation
+                next_pop.push_back(child1);
                 
-                if (static_cast<int>(next_pop.size()) < _params.population_size && 
-                    validateSolution(child2.first, child2.second)) {
-                    next_pop.push_back(child2);
-                }
-                
-                // Fill remaining spots with random valid individuals if needed
                 if (static_cast<int>(next_pop.size()) < _params.population_size) {
-                    for (int attempts = 0; attempts < 10 && static_cast<int>(next_pop.size()) < _params.population_size; ++attempts) {
-                        int random_idx = randint(0, parents.size());
-                        auto random_individual = mutate(parents[random_idx]);
-                        if (validateSolution(random_individual.first, random_individual.second)) {
-                            next_pop.push_back(random_individual);
-                        }
-                    }
+                    next_pop.push_back(child2);
                 }
             }
             
             _population = std::move(next_pop);
 
-            // Calculate and display statistics
-            double diversity = calculateDiversity();
+            // Progress reporting
             if (_params.verbose) {
+                double diversity = calculateDiversity();
                 std::cout << "Generation " << (gen + 1) 
                          << ", Best Fitness: " << _best_fitness 
                          << ", Diversity: " << diversity 
