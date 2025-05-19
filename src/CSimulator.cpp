@@ -16,7 +16,12 @@ int fake_answer_vector[] = {0, 1, 2, 2, 3, 4, 2, 1, 4, 4, 5, 4, 4, 1, 2, 6};
 #include <vector>
 #include <iostream>
 
-// Performance calculation based on circuit structure and simulation
+#include "Config.h"
+#include <fstream>
+#include <sstream>
+#include <iostream>
+
+
 double circuit_performance(int vector_size, int* circuit_vector,
                            int unit_parameters_size, double* unit_parameters,
                            struct Simulator_Parameters simulator_parameters) {
@@ -25,18 +30,11 @@ double circuit_performance(int vector_size, int* circuit_vector,
     Circuit circuit(vector_size, circuit_vector, unit_parameters_size, unit_parameters);
     int num_units = (vector_size - 1) / 2;
 
-    // === Step 2: Set constants ===
-
-    // Rate constants per material: Palusznium, Gormanium, Waste
-    std::array<double, MATERIAL_COUNT> rate_constants = {0.008, 0.004, 0.0005};
-
-    // Reward/Penalty matrix: [stream][material]
-    // Stream index meanings: 0 = Palusznium, 1 = Gormanium, 2 = Tailings
-    std::array<std::array<double, MATERIAL_COUNT>, 3> reward_matrix = {{
-        {120.0, -20.0, -300.0},  // Palusznium stream
-        {0.0,   80.0,  -25.0},   // Gormanium stream
-        {0.0,    0.0,    0.0}    // Tailings stream
-    }};
+    // === Step 2: Load config from file (only once per run) ===
+    static Config config = Config::LoadFromFile("../Config.txt");
+    // std::cout << "[Debug] Loaded FEED_PAL = " << config.feed_stream[0] << std::endl;
+    std::array<double, MATERIAL_COUNT> rate_constants = config.rate_constants;
+    std::array<std::array<double, MATERIAL_COUNT>, 3> reward_matrix = config.reward_matrix;
 
     // === Step 3: Iterative flow solver ===
     std::array<std::array<double, MATERIAL_COUNT>, 3> outlet_streams = {};
@@ -51,7 +49,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
         // Re-apply feed
         int feed_unit = circuit_vector[0];
         if (feed_unit >= 0 && feed_unit < num_units) {
-            circuit.units[feed_unit].input_stream = {8.0, 12.0, 80.0};
+            circuit.units[feed_unit].input_stream = config.feed_stream;
         }
 
         // Reset outlet streams
@@ -100,13 +98,12 @@ double circuit_performance(int vector_size, int* circuit_vector,
     }
 
     // === Step 4: Error checks ===
-
     if (!converged) {
-        return -99999.0;  // Special code for non-convergence
+        return config.penalty_non_converge;
     }
 
     // Flow conservation check: input = output
-    double total_in = 8.0 + 12.0 + 80.0;
+    double total_in = config.feed_stream[0] + config.feed_stream[1] + config.feed_stream[2];
     double total_out = 0.0;
 
     for (int s = 0; s < 3; ++s)
@@ -116,7 +113,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
     if (std::abs(total_in - total_out) > 1e-3) {
         std::cerr << "[Warning] Flow not conserved. In = " << total_in
                   << ", Out = " << total_out << "\n";
-        return -88888.0;  // Special code for broken flow conservation
+        return config.penalty_flow_mismatch;
     }
 
     // === Step 5: Score fitness ===
