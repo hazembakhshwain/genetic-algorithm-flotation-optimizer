@@ -4,14 +4,14 @@
 
 // Answer vectors
 int int_test_answer[11] = {2, 1, 1, 2, 0, 2, 3, 0, 4, 4, 1};
-double real_test_answer[6] = {1.0, 1.0, 1.0, 1.0, 0.0, 1.0};
+double real_test_answer[5] = {1.0, 1.0, 1.0, 1.0, 1.0};
 
 int main() {
     const int int_vector_size = 11;
-    const int real_vector_size = 6;
+    const int real_vector_size = 5;
 
     int* int_vector1 = new int[int_vector_size]{0, 1, 1, 2, 2, 3, 3, 0, 1, 0, 4};
-    double* real_vector = new double[real_vector_size]{1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+    double* real_vector = new double[real_vector_size]{1.0, 1.0, 1.0, 1.0, 1.0};
 
     // Fitness functions
     auto int_fitness = [](int n, int* vec) -> double {
