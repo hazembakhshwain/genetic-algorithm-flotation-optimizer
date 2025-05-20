@@ -10,7 +10,7 @@
 #include <functional>
 #include <cassert>
 #include "Genetic_Algorithm.h"
-#include <omp.h>
+// #include <omp.h>
 
 // Helper random number generators
 namespace

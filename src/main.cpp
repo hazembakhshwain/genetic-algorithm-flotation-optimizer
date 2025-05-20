@@ -4,58 +4,60 @@
 #include "CSimulator.h"
 #include "Genetic_Algorithm.h"
 
-
-int main(int argc, char * argv[])
-{
-    // Num units
+int main(int argc, char* argv[]) {
+    // === Configuration ===
     int num_units = 10;
-    // Create a circuit with num_units
-    Circuit circuit(num_units);
-    // Create a simulator parameters object
+    int int_vector_size = 2 * num_units + 1;
+
+    // Simulator parameters
     Simulator_Parameters simulator_parameters;
     simulator_parameters.tolerance = 0.01;
     simulator_parameters.max_iterations = 1000;
-    // Create a genetic algorithm object
+
+    // === GA Parameter Setup ===
     GeneticAlgorithm::AlgorithmParameters params;
-    params.max_iterations = 1000;
-    params.population_size = 100;
+    params.max_iterations = 200;
+    params.population_size = 50;
     params.mutation_rate = 0.1;
     params.crossover_rate = 0.8;
-    // Create a genetic algorithm object
-    // Define vector sizes
-    int int_vector_size = num_units * 2; // Example size for integer parameters
-    int real_vector_size = num_units; // Example size for real parameters
-    
-    // Create vectors to hold genetic encoding
+    params.verbose = true;
+
+    for (int i = 0; i < int_vector_size; ++i)
+        params.int_bounds.emplace_back(0, num_units + 2);  // [0, ..., n+2]
+
+    // === Seed vector (can be randomized) ===
     int* int_vector = new int[int_vector_size];
-    double* real_vector = new double[real_vector_size];
-    
-    // Initialize vectors with default values
-    for (int i = 0; i < int_vector_size; i++) {
-        int_vector[i] = 0;
-    }
-    for (int i = 0; i < real_vector_size; i++) {
-        real_vector[i] = 0.0;
-    }
-    
-    auto fitness_func = [&circuit, &simulator_parameters](int int_size, int* int_vec, int real_size, double* real_vec) -> double {
-    // Implement fitness calculation here
-    return 0.0; // Placeholder return
+    for (int i = 0; i < int_vector_size; ++i) int_vector[i] = 0;
+
+    // === Fitness Function ===
+    auto fitness_func = [&simulator_parameters](int n, int* vec, int, double*) -> double {
+        return circuit_performance(n, vec, simulator_parameters);
     };
 
-    auto validity_func = [](int int_size, int* int_vec, int real_size, double* real_vec) -> bool {
-    // Implement validity check here
-    return true; // Placeholder return
+    // === Validity Function ===
+    auto validity_func = [](int n, int* vec, int, double*) -> bool {
+        return Circuit::check_validity(n, vec);
     };
 
-    
-    // Create genetic algorithm object
-    GeneticAlgorithm ga(int_vector_size, int_vector, real_vector_size, real_vector, 
-                        fitness_func, validity_func, params);
+    // === Launch GA ===
+    GeneticAlgorithm ga(
+        int_vector_size, int_vector,
+        0, nullptr,  // No real values used
+        fitness_func, validity_func, params
+    );
 
-    
-    // Don't forget to clean up memory when done
-    // delete[] int_vector;
-    // delete[] real_vector;
+    int result = ga.optimize();
+    if (result == 0) {
+        std::cout << "[Success] Best Fitness: " << ga.getBestFitness() << "\n";
+        std::cout << "Best circuit vector: ";
+        for (int v : ga.getBestIntSolution()) std::cout << v << " ";
+        std::cout << "\n";
+    } else {
+        std::cerr << "[Failure] Genetic algorithm did not converge.\n";
+    }
 
+    // === Cleanup ===
+    delete[] int_vector;
+
+    return 0;
 }

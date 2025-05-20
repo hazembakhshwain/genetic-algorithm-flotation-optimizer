@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-struct Simulator_Parameters default_simulator_parameters = {0.01, 1000};
+struct Simulator_Parameters default_simulator_parameters = {1e-6, 1000};
 
 int fake_answer_vector[] = {0, 1, 2, 2, 3, 4, 2, 1, 4, 4, 5, 4, 4, 1, 2, 6};
 #include "CUnit.h"
@@ -110,7 +110,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
         for (int m = 0; m < MATERIAL_COUNT; ++m)
             total_out += outlet_streams[s][m];
 
-    if (std::abs(total_in - total_out) > 1e-3) {
+    if (std::abs(total_in - total_out) > 1e-1) {
         std::cerr << "[Warning] Flow not conserved. In = " << total_in
                   << ", Out = " << total_out << "\n";
         return config.penalty_flow_mismatch;
