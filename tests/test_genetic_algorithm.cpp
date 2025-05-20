@@ -8,6 +8,7 @@
 #include <unordered_set>
 #include <iomanip>
 #include <cstring>
+#include "Config.h"
 
 // Physical parameters from the appendix
 const double k_palusznium = 0.008;  // s^-1
@@ -509,7 +510,10 @@ int main() {
     std::cout << "=== Mineral Processing Circuit Optimization ===\n";
     std::cout << "Optimizing circuit with 10 processing units\n";
     std::cout << "Feed: 8 kg/s Palusznium, 12 kg/s Gormanium, 80 kg/s Waste\n\n";
-    
+
+    // --- Load config from file ---
+    Config config = Config::LoadFromFile("../Config.txt");
+
     const int num_units = 10;
     const int int_vector_size = 2 * num_units + 1; // 21 integers for 10 units
     const int real_vector_size = num_units;        // 10 volume parameters
@@ -578,13 +582,11 @@ int main() {
     // Now run the variable volume optimization (mixed integer/real)
     std::cout << "\n>>> Running Variable Volume Circuit Optimization\n";
     GeneticAlgorithm::AlgorithmParameters variable_params;
-    variable_params.population_size = 150;
-    variable_params.max_iterations = 500;
-    variable_params.mutation_rate = 0.03;  // Even lower mutation rate for complex optimization
-    variable_params.crossover_rate = 0.9;
-    variable_params.verbose = true;
-    // variable_params.convergence_threshold = 1e-6;
-    // variable_params.convergence_generations = 15;
+    variable_params.population_size = config.population_size;
+    variable_params.max_iterations = config.GA_max_iterations;
+    variable_params.mutation_rate = config.mutation_rate;
+    variable_params.crossover_rate = config.crossover_rate;
+    variable_params.verbose = true; // Set manually or add to config if desired
     
     // Set integer bounds (same as before)
     for (int i = 0; i < int_vector_size; ++i) {
@@ -645,4 +647,5 @@ int main() {
     
     std::cout << "\n=== Optimization Complete ===\n";
     return 0;
+    std::cout << "Read file.\n";
 }

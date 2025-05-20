@@ -30,6 +30,7 @@ Config Config::LoadFromFile(const std::string& path) {
         }
     }
 
+    // Main algorithm parameters
     config.max_iterations = (int)values["MAX_ITERATIONS"];
     config.tolerance = values["TOLERANCE"];
 
@@ -44,6 +45,37 @@ Config Config::LoadFromFile(const std::string& path) {
 
     config.penalty_non_converge = values["PENALTY_NON_CONVERGE"];
     config.penalty_flow_mismatch = values["PENALTY_FLOW_MISMATCH"];
+
+    // --- Genetic Algorithm parameters ---
+    config.population_size = (int)values["GA_POPULATION_SIZE"];
+    config.mutation_rate = values["GA_MUTATION_RATE"];
+    config.crossover_rate = values["GA_CROSSOVER_RATE"];
+    config.GA_max_iterations = (int)values["GA_MAX_ITERATIONS"];
+
+    // --- Integer and real bounds (optional, if present in config file) ---
+    // Example: INT_BOUND_0_MIN, INT_BOUND_0_MAX, REAL_BOUND_0_MIN, REAL_BOUND_0_MAX, etc.
+    int int_idx = 0;
+    while (true) {
+        std::string min_key = "INT_BOUND_" + std::to_string(int_idx) + "_MIN";
+        std::string max_key = "INT_BOUND_" + std::to_string(int_idx) + "_MAX";
+        if (values.count(min_key) && values.count(max_key)) {
+            config.int_bounds.emplace_back((int)values[min_key], (int)values[max_key]);
+            ++int_idx;
+        } else {
+            break;
+        }
+    }
+    int real_idx = 0;
+    while (true) {
+        std::string min_key = "REAL_BOUND_" + std::to_string(real_idx) + "_MIN";
+        std::string max_key = "REAL_BOUND_" + std::to_string(real_idx) + "_MAX";
+        if (values.count(min_key) && values.count(max_key)) {
+            config.real_bounds.emplace_back(values[min_key], values[max_key]);
+            ++real_idx;
+        } else {
+            break;
+        }
+    }
 
     return config;
 }
