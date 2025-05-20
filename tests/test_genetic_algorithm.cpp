@@ -507,12 +507,12 @@ void PrintCircuitAnalysis(const std::vector<int>& circuit_vector,
 
 int main() {
     std::cout << "=== Mineral Processing Circuit Optimization ===\n";
-    std::cout << "Optimizing circuit with 10 processing units\n";
+    std::cout << "Optimizing circuit with 6 processing units\n";
     std::cout << "Feed: 8 kg/s Palusznium, 12 kg/s Gormanium, 80 kg/s Waste\n\n";
     
-    const int num_units = 10;
-    const int int_vector_size = 2 * num_units + 1; // 21 integers for 10 units
-    const int real_vector_size = num_units;        // 10 volume parameters
+    const int num_units = 6;
+    const int int_vector_size = 2 * num_units + 1; // 13 integers for 6 units
+    const int real_vector_size = num_units;        // 6 volume parameters
     
     // Initialize with a valid starting configuration
     // Feed → Unit 0, simple series configuration with some product outputs
@@ -523,23 +523,19 @@ int main() {
         3, num_units + 2,     // Unit 2: Conc → Unit 3, Tails → Tailings
         4, num_units + 2,     // Unit 3: Conc → Unit 4, Tails → Tailings
         5, num_units + 2,     // Unit 4: Conc → Unit 5, Tails → Tailings
-        6, num_units + 2,     // Unit 5: Conc → Unit 6, Tails → Tailings
-        7, num_units + 2,     // Unit 6: Conc → Unit 7, Tails → Tailings
-        8, num_units + 2,     // Unit 7: Conc → Unit 8, Tails → Tailings
-        9, num_units + 2,     // Unit 8: Conc → Unit 9, Tails → Tailings
-        num_units, num_units + 1  // Unit 9: Conc → Palusznium, Tails → Gormanium
+        num_units, num_units + 1  // Unit 5: Conc → Palusznium, Tails → Gormanium
     };
     
     // Initialize with mid-range volumes (β = 0.5 → V = 11.25 m³ each)
-    double* initial_volumes = new double[real_vector_size] {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5};
+    double* initial_volumes = new double[real_vector_size] {0.5, 0.5, 0.5, 0.5, 0.5, 0.5};
     
     // First, test the fixed volume optimization (integer only)
     std::cout << ">>> Running Fixed Volume Circuit Optimization\n";
     GeneticAlgorithm::AlgorithmParameters fixed_params;
-    fixed_params.population_size = 100;
+    fixed_params.population_size = 500;
     fixed_params.max_iterations = 500;
-    fixed_params.mutation_rate = 0.05;  // Lower mutation rate for more stable convergence
-    fixed_params.crossover_rate = 0.85;
+    fixed_params.mutation_rate = 0.01;  // Lower mutation rate for more stable convergence
+    fixed_params.crossover_rate = 0.8;
     fixed_params.verbose = true;
     // fixed_params.convergence_threshold = 1e-6;
     // fixed_params.convergence_generations = 10;
@@ -578,10 +574,10 @@ int main() {
     // Now run the variable volume optimization (mixed integer/real)
     std::cout << "\n>>> Running Variable Volume Circuit Optimization\n";
     GeneticAlgorithm::AlgorithmParameters variable_params;
-    variable_params.population_size = 150;
+    variable_params.population_size = 500;
     variable_params.max_iterations = 500;
-    variable_params.mutation_rate = 0.03;  // Even lower mutation rate for complex optimization
-    variable_params.crossover_rate = 0.9;
+    variable_params.mutation_rate = 0.01;  // Even lower mutation rate for complex optimization
+    variable_params.crossover_rate = 0.8;
     variable_params.verbose = true;
     // variable_params.convergence_threshold = 1e-6;
     // variable_params.convergence_generations = 15;
