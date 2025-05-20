@@ -647,4 +647,5 @@ int main() {
     
     std::cout << "\n=== Optimization Complete ===\n";
     return 0;
+    std::cout << "Read file.\n";
 }
