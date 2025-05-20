@@ -18,3 +18,4 @@ double circuit_performance(int vector_size, int *circuit_vector, struct Simulato
 double circuit_performance(int vector_size, int *circuit_vector,
     int unit_parameters_size, double *unit_parameters);
 double circuit_performance(int vector_size, int *circuit_vector);
+

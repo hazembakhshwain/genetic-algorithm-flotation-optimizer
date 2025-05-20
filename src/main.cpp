@@ -1,37 +1,63 @@
 #include <iostream>
-
 #include "CUnit.h"
 #include "CCircuit.h"
 #include "CSimulator.h"
 #include "Genetic_Algorithm.h"
 
+int main(int argc, char* argv[]) {
+    // === Configuration ===
+    int num_units = 10;
+    int int_vector_size = 2 * num_units + 1;
 
-int main(int argc, char * argv[])
-{
+    // Simulator parameters
+    Simulator_Parameters simulator_parameters;
+    simulator_parameters.tolerance = 0.01;
+    simulator_parameters.max_iterations = 1000;
 
-    // set things up
-    int vector[11] = {0, 1, 2, 3, 3, 0, 2, 7, 5, 0, 6};
-    double parameters[5] = {1.0, 0.0, 1.0, 1.0, 0.5};
+    // === GA Parameter Setup ===
+    GeneticAlgorithm::AlgorithmParameters params;
+    params.max_iterations = 200;
+    params.population_size = 50;
+    params.mutation_rate = 0.1;
+    params.crossover_rate = 0.8;
+    params.verbose = true;
 
-    // run your code
+    for (int i = 0; i < int_vector_size; ++i)
+        params.int_bounds.emplace_back(0, num_units + 2);  // [0, ..., n+2]
 
-    int return_code=optimize(11, vector, 5, parameters, circuit_performance);
-    if (return_code==0) {
-        std::cout << "Optimization successful!" << std::endl;
+    // === Seed vector (can be randomized) ===
+    int* int_vector = new int[int_vector_size];
+    for (int i = 0; i < int_vector_size; ++i) int_vector[i] = 0;
+
+    // === Fitness Function ===
+    auto fitness_func = [&simulator_parameters](int n, int* vec, int, double*) -> double {
+        return circuit_performance(n, vec, simulator_parameters);
+    };
+
+    // === Validity Function ===
+    auto validity_func = [](int n, int* vec, int, double*) -> bool {
+        return Circuit::check_validity(n, vec);
+    };
+
+    // === Launch GA ===
+    GeneticAlgorithm ga(
+        int_vector_size, int_vector,
+        0, nullptr,  // No real values used
+        fitness_func, validity_func, params
+    );
+
+    int result = ga.optimize();
+    if (result == 0) {
+        std::cout << "[Success] Best Fitness: " << ga.getBestFitness() << "\n";
+        std::cout << "Best circuit vector: ";
+        for (int v : ga.getBestIntSolution()) std::cout << v << " ";
+        std::cout << "\n";
     } else {
-        std::cout << "Optimization failed!" << std::endl;
+        std::cerr << "[Failure] Genetic algorithm did not converge.\n";
     }
-    // or
-    // optimize(11, vector, circuit_performance, Circuit::check_validity)
-    // etc.
 
-    // generate final output, save to file, etc.
-    std::cout << circuit_performance(11, vector, 5, parameters) << std::endl;
+    // === Cleanup ===
+    delete[] int_vector;
 
-    for (int i = 0; i < sizeof(vector)/sizeof(int); i++) {
-        std::cout << vector[i] << " ";
-    }
-    std::cout << std::endl;
-
-    return return_code;
+    return 0;
 }
