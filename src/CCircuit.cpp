@@ -134,14 +134,15 @@ Circuit::Circuit(int vector_size, int* circuit_vector,
                  int unit_parameters_size, double* unit_parameters) {
     int num_units = (vector_size - 1) / 2;
     this->units.resize(num_units);
+    const double V_min = 2.5;
+    const double V_max = 20.0;
 
     for (int i = 0; i < num_units; ++i) {
         units[i].conc_num = circuit_vector[1 + 2 * i];
         units[i].tails_num = circuit_vector[1 + 2 * i + 1];
 
-        if (unit_parameters && i < unit_parameters_size) {
-            units[i].volume *= unit_parameters[i];
-        }
+        double beta = unit_parameters && i < unit_parameters_size ? unit_parameters[i] : 1.0;
+        units[i].volume = V_min + (V_max - V_min) * beta;
     }
 
     // Feed input is stored in last element of circuit_vector
