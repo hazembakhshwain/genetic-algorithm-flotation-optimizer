@@ -123,7 +123,7 @@ void test_simulation_from_figure_3() {
         3, 5,     // unit 2: conc → unit 3, tail → unit 5
         4, 7,     // unit 3: conc → unit 4, tail → Gormanium stream
         6, 3,     // unit 4: conc → Palusznium stream, tail → unit 3
-        8, 8      // unit 5: conc → Tailings stream, tail → Tailings stream
+        3, 8      // unit 5: conc → Tailings stream, tail → Tailings stream
     };
 
     Simulator_Parameters params = {1e-5, 1000};

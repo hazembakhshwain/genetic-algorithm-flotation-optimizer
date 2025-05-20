@@ -111,7 +111,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
                     std::abs(new_input_streams[i][m] - last_input_streams[i][m]));
 
         outlet_streams = new_outlet_streams;
-        std::cout << "[Debug] Max change: " << max_change << "\n";
+        std::cout << "[Debug] Max change: " << max_unit_feed_change << "\n";
 
         if (max_unit_feed_change < simulator_parameters.tolerance) {
             converged = true;
@@ -135,6 +135,26 @@ double circuit_performance(int vector_size, int* circuit_vector,
     for (int s = 0; s < 3; ++s)
         for (int m = 0; m < MATERIAL_COUNT; ++m)
             score += reward_matrix[s][m] * outlet_streams[s][m];
+
+    // === Step 8.5: Apply volume penalty if applicable ===
+    double total_volume = 0.0;
+    for (const auto& unit : circuit.units)
+        total_volume += unit.volume;
+
+    double operating_cost = 0.0;
+    if (total_volume >= 150.0) {
+        operating_cost = 5 * std::pow(total_volume, 2.0 / 3.0) +
+                        1000 * std::pow(total_volume - 150.0, 2.0);
+    } else {
+        operating_cost = 5 * std::pow(total_volume, 2.0 / 3.0);
+    }
+
+    score -= operating_cost;
+
+    std::cout << "\n[Operating Cost Penalty]:\n";
+    std::cout << "  Total volume: " << total_volume << " m^3\n";
+    std::cout << "  Penalty: " << operating_cost << "\n";
+    std::cout << "  Adjusted Score: " << score << "\n";
 
     // === Step 9: Recovery ===
     double pal_recovery = config.feed_stream[0] > 0 ? outlet_streams[0][0] / config.feed_stream[0] * 100.0 : 0.0;
