@@ -7,6 +7,8 @@ int main(int argc, char * argv[]){
     Circuit circuit1(1); // N=1
     Circuit circuit2(2); // N=2
     Circuit circuit3(3); // N=3
+    Circuit circuit4(4); // N=4
+    Circuit circuit5(5); // N=5
 
     auto run_test = [&](Circuit &c, int *vec, int sz, bool expect, const char *desc){
         bool ok = c.check_validity(sz, vec);
@@ -48,13 +50,13 @@ int main(int argc, char * argv[]){
 
     // 6. Reachability check: All units must be accessible from the feed
     // When N=2, feed->unit0 has a loop, but unit1 cannot be accessed
-    int unreachable[] = {0, 1,2, 2,2};
-    run_test(circuit2, unreachable, 5, false, "Unreachable unit from feed");
+    int unreachable[] = {0,1,2,3,5,1,6,5,0,5,6};
+    run_test(circuit5, unreachable, 11, false, "Unreachable unit from feed");
 
     // 7. Output diversity check: Each unit must be able to access at least two types of outputs
     // N=2, units[0] conc/tails both point to the exit 0 (index 2), and there is only one exit
-    int poor_diversity[] = {0, 2,2, 2,2};
-    run_test(circuit2, poor_diversity, 5, false, "Exit diversity failure");
+    int poor_diversity[] = {0,1,4,2,3,1,3,1,5,5,6};
+    run_test(circuit5, poor_diversity, 11, false, "Exit diversity failure");
 
     // 8. Valid circuit example: Satisfy all conditions, N=2
     // units: [conc=1→unit1, tails=2→outputA], [conc=2→outputA, tails=3→outputB]
