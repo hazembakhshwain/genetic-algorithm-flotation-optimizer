@@ -1,17 +1,16 @@
 #include "CUnit.h"
 #include <cmath>
-
+#include <iostream>
+ 
 void CUnit::compute_output_streams(const std::array<double, MATERIAL_COUNT>& rate_constants) {
     double total_input = 0.0;
     for (double mass : input_stream)
         total_input += mass;
-
     if (total_input <= 1e-12) {
         conc_stream.fill(0.0);
         tails_stream.fill(0.0);
         return;
     }
-
     const double phi = 0.1;
     const double rho = 3000.0;
     double flow_volume = total_input / rho;

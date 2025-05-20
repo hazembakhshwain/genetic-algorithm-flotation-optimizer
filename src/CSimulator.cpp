@@ -96,6 +96,11 @@ double circuit_performance(int vector_size, int* circuit_vector,
                 for (int m = 0; m < MATERIAL_COUNT; ++m)
                     new_outlet_streams[outlet][m] += unit.tails_stream[m];
             }
+            std::cout << "[Debug] Unit " << i << " conc_num: " << unit.conc_num
+                      << ", tails_num: " << unit.tails_num << std::endl;
+            // output this vector: {0,3,1,3,2,3,5,4,7,6,3,3,8};
+            std::cout << "input vector: {0, 0:3,1, 1:3,2, 2:3,5, 3:4,7, 4:6,3, 5:3,8}" << std::endl;
+            std::cout << "\n" << std::endl;
         }
 
         // Step 6: Convergence check
@@ -106,6 +111,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
                     std::abs(new_input_streams[i][m] - last_input_streams[i][m]));
 
         outlet_streams = new_outlet_streams;
+        std::cout << "[Debug] Max change: " << max_change << "\n";
 
         if (max_unit_feed_change < simulator_parameters.tolerance) {
             converged = true;
