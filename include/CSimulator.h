@@ -7,8 +7,7 @@
 
 struct Simulator_Parameters{
     double tolerance;
-    int max_iterations;
-    // other parameters for your circuit simulator       
+    int max_iterations;  
 };
 
 double circuit_performance(int vector_size, int *circuit_vector,
