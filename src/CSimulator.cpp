@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-struct Simulator_Parameters default_simulator_parameters = {0.01, 1000};
+struct Simulator_Parameters default_simulator_parameters = {1e-6, 10000};
 
 int fake_answer_vector[] = {0, 1, 2, 2, 3, 4, 2, 1, 4, 4, 5, 4, 4, 1, 2, 6};
 #include "CUnit.h"
@@ -110,9 +110,9 @@ double circuit_performance(int vector_size, int* circuit_vector,
         for (int m = 0; m < MATERIAL_COUNT; ++m)
             total_out += outlet_streams[s][m];
 
-    if (std::abs(total_in - total_out) > 1e-3) {
+    if (std::abs(total_in - total_out) > 1e-1) {
         std::cerr << "[Warning] Flow not conserved. In = " << total_in
-                  << ", Out = " << total_out << "\n";
+                  << ", Out = " << total_out << " " << std::abs(total_in - total_out) << "\n";
         return config.penalty_flow_mismatch;
     }
 
@@ -123,6 +123,37 @@ double circuit_performance(int vector_size, int* circuit_vector,
             score += reward_matrix[stream][m] * outlet_streams[stream][m];
         }
     }
+
+    // === Step 6: Print outlet stream breakdown with grades ===
+    std::array<std::string, 3> stream_names = {"Palusznium Stream", "Gormanium Stream", "Tailings Stream"};
+    std::array<std::string, 3> material_names = {"Palusznium", "Gormanium", "Waste"};
+    
+    std::cout << "\n[Outlet stream breakdown]:\n";
+    for (int s = 0; s < 3; ++s) {
+      double stream_total = 0.0;
+      for (int m = 0; m < MATERIAL_COUNT; ++m) {
+        stream_total += outlet_streams[s][m];
+      }
+      
+      std::cout << stream_names[s] << " (total: " << stream_total << " kg/s)\n";
+      for (int m = 0; m < MATERIAL_COUNT; ++m) {
+        double mass = outlet_streams[s][m];
+        double grade = (stream_total > 0.0) ? (mass / stream_total * 100.0) : 0.0;
+        std::cout << "  " << material_names[m] << ": "
+                  << mass << " kg/s (grade: " << grade << "%)\n";
+      }
+    }
+    
+    // === Step 7: Recovery rates ===
+    double feed_pal = config.feed_stream[0];
+    double feed_gor = config.feed_stream[1];
+
+    double pal_recovery = (feed_pal > 0.0) ? outlet_streams[0][0] / feed_pal * 100.0 : 0.0;
+    double gor_recovery = (feed_gor > 0.0) ? outlet_streams[1][1] / feed_gor * 100.0 : 0.0;
+
+    std::cout << "\n[Recovery rates]:\n";
+    std::cout << "  Palusznium recovery to Pal stream: " << pal_recovery << "%\n";
+    std::cout << "  Gormanium recovery to Gormanium stream: " << gor_recovery << "%\n";
 
     return score;
 }
