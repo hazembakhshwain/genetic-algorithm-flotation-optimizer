@@ -19,7 +19,7 @@ struct Config {
 
 
     // GA parameters
-    //int max_iterations;
+    int GA_max_iterations;
     int population_size;
     double mutation_rate;
     double crossover_rate;

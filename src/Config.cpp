@@ -50,6 +50,7 @@ Config Config::LoadFromFile(const std::string& path) {
     config.population_size = (int)values["GA_POPULATION_SIZE"];
     config.mutation_rate = values["GA_MUTATION_RATE"];
     config.crossover_rate = values["GA_CROSSOVER_RATE"];
+    config.GA_max_iterations = (int)values["GA_MAX_ITERATIONS"];
 
     // --- Integer and real bounds (optional, if present in config file) ---
     // Example: INT_BOUND_0_MIN, INT_BOUND_0_MAX, REAL_BOUND_0_MIN, REAL_BOUND_0_MAX, etc.

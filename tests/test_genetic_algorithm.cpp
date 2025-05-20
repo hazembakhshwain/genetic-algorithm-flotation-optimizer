@@ -583,7 +583,7 @@ int main() {
     std::cout << "\n>>> Running Variable Volume Circuit Optimization\n";
     GeneticAlgorithm::AlgorithmParameters variable_params;
     variable_params.population_size = config.population_size;
-    variable_params.max_iterations = config.max_iterations;
+    variable_params.max_iterations = config.GA_max_iterations;
     variable_params.mutation_rate = config.mutation_rate;
     variable_params.crossover_rate = config.crossover_rate;
     variable_params.verbose = true; // Set manually or add to config if desired
