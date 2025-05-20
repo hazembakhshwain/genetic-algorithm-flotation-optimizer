@@ -13,9 +13,6 @@
 
 struct Simulator_Parameters default_simulator_parameters = {1e-6, 10000};
 
-// fake answer vector for testing
-int fake_answer_vector[] = {0, 1, 2, 2, 3, 4, 2, 1, 4, 4, 5, 4, 4, 1, 2, 6};
-
 // This function evaluates the performance of a circuit
 double circuit_performance(int vector_size, int* circuit_vector,
                            int unit_parameters_size, double* unit_parameters,
@@ -26,9 +23,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
     static Config config = Config::LoadFromFile("../Config.txt");
     std::array<double, MATERIAL_COUNT> rate_constants = config.rate_constants;
     std::array<std::array<double, MATERIAL_COUNT>, 3> reward_matrix = config.reward_matrix;
-
     std::array<std::array<double, MATERIAL_COUNT>, 3> outlet_streams = {};
-
     std::vector<std::array<double, MATERIAL_COUNT>> last_input_streams(num_units, std::array<double, MATERIAL_COUNT>{});
 
     bool converged = false;
@@ -134,7 +129,6 @@ double circuit_performance(int vector_size, int* circuit_vector,
 
     // subtract cost
     score -= operating_cost;
-
     return score;
 }
 

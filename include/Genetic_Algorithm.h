@@ -5,8 +5,7 @@
 #pragma once
 
 struct Algorithm_Parameters{
-    int max_iterations;
-    // other parameters for your algorithm       
+    int max_iterations;  
 };
 
 #define DEFAULT_ALGORITHM_PARAMETERS Algorithm_Parameters{1000}
@@ -31,5 +30,3 @@ int optimize(int real_vector_size, double* real_vector,
              double (&func) (int, double*),
              bool (&validity) (int, double*)=all_true_reals,
              struct Algorithm_Parameters algorithm_parameters=DEFAULT_ALGORITHM_PARAMETERS);
-
-// Other functions and variables
