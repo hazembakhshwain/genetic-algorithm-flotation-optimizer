@@ -10,6 +10,7 @@
 #include <functional>
 #include <cassert>
 #include "Genetic_Algorithm.h"
+#include <omp.h>
 
 // Helper random number generators
 namespace
@@ -447,6 +448,7 @@ double GeneticAlgorithm::calculateDiversity() const
   double total_distance = 0.0;
   int comparisons = 0;
 
+  // #pragma omp parallel for reduction(+ : total_distance, comparisons)
   for (size_t i = 0; i < _population.size(); ++i)
   {
     for (size_t j = i + 1; j < _population.size(); ++j)
@@ -580,10 +582,14 @@ int GeneticAlgorithm::optimize()
         child1 = mutate(child1);
         child2 = mutate(child2);
 
-        // Add children to next generation
-        next_pop.push_back(child1);
+        // Add only valid children to next generation
+        if (validateSolution(child1.first, child1.second))
+        {
+          next_pop.push_back(child1);
+        }
 
-        if (static_cast<int>(next_pop.size()) < _params.population_size)
+        if (static_cast<int>(next_pop.size()) < _params.population_size &&
+            validateSolution(child2.first, child2.second))
         {
           next_pop.push_back(child2);
         }
