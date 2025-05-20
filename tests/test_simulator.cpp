@@ -115,19 +115,39 @@ void test_simulation_complex_10_units() {
     }
 }
 
-void test_sim_pdf()
-{
-    int circuit_vector[] = {0,3,1,3,2,3,5,4,7,6,3,3,8};
+void test_simulation_from_figure_3() {
+    // Test for Figure 3: a 6-unit circuit with known performance reference
+    int circuit_vector[] = {
+        0, 3, 1,  // unit 0: conc → unit 3, tail → unit 1
+        3, 2,     // unit 1: conc → unit 3, tail → unit 2
+        3, 5,     // unit 2: conc → unit 3, tail → unit 5
+        4, 7,     // unit 3: conc → unit 4, tail → Gormanium stream
+        6, 3,     // unit 4: conc → Palusznium stream, tail → unit 3
+        8, 8      // unit 5: conc → Tailings stream, tail → Tailings stream
+    };
+
     Simulator_Parameters params = {1e-6, 10000};
+
     double score = circuit_performance(13, circuit_vector, params);
-    std::cout << "Score for PDF circuit: " << score << "\n";
+
+    std::cout << "Figure 3 circuit score: " << score << "\n";
+
+    // Optional: check whether result is close to known ~301.91
+    double expected = 301.91;
+    if (std::abs(score - expected) < 5.0) {
+        std::cout << "✅ test_simulation_from_figure_3 passed.\n";
+    } else {
+        std::cerr << "❌ Figure 3 test result differs significantly.\n";
+        assert(false);
+    }
 }
 
+
 int main() {
-    // test_simulation_basic();
-    // test_simulation_predictable_single_unit();
-    // test_simulation_complex_5_units();
-    // test_simulation_complex_10_units();
-    test_sim_pdf();
+    test_simulation_basic();
+    test_simulation_predictable_single_unit();
+    test_simulation_complex_5_units();
+    test_simulation_complex_10_units();
+    test_simulation_from_figure_3();
     return 0;
 }
