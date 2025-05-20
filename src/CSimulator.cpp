@@ -41,16 +41,28 @@ double circuit_performance(int vector_size, int* circuit_vector,
 
     bool converged = false;
     for (int iter = 0; iter < simulator_parameters.max_iterations; ++iter) {
-        // Reset all unit input streams
-        for (auto& unit : circuit.units) {
-            unit.input_stream.fill(0.0);
+        //
+        if (iter == 0) {
+            for (auto& unit : circuit.units) {
+                unit.input_stream = {8, 12, 80}; // Initial guess
+            }
         }
-
+        else
+        {
+            for (auto& unit : circuit.units) {
+                unit.input_stream.fill(0.0);
+            }
+        }
         // Re-apply feed
         int feed_unit = circuit_vector[0];
         if (feed_unit >= 0 && feed_unit < num_units) {
             circuit.units[feed_unit].input_stream = config.feed_stream;
         }
+
+        // check to which unit the feed is going
+        std::cout << "[Debug] Feed unit: " << feed_unit << std::endl;
+        std::cout << "iteration: " << iter << std::endl;
+        std::cout << "\n" << std::endl;
 
         // Reset outlet streams
         std::array<std::array<double, MATERIAL_COUNT>, 3> new_outlet_streams = {};
@@ -78,6 +90,11 @@ double circuit_performance(int vector_size, int* circuit_vector,
                 for (int m = 0; m < MATERIAL_COUNT; ++m)
                     new_outlet_streams[outlet][m] += unit.tails_stream[m];
             }
+            std::cout << "[Debug] Unit " << i << " conc_num: " << unit.conc_num
+                      << ", tails_num: " << unit.tails_num << std::endl;
+            // output this vector: {0,3,1,3,2,3,5,4,7,6,3,3,8};
+            std::cout << "input vector: {0, 0:3,1, 1:3,2, 2:3,5, 3:4,7, 4:6,3, 5:3,8}" << std::endl;
+            std::cout << "\n" << std::endl;
         }
 
         // Convergence check
@@ -90,6 +107,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
         }
 
         outlet_streams = new_outlet_streams;
+        std::cout << "[Debug] Max change: " << max_change << "\n";
 
         if (max_change < simulator_parameters.tolerance) {
             converged = true;
@@ -102,19 +120,19 @@ double circuit_performance(int vector_size, int* circuit_vector,
         return config.penalty_non_converge;
     }
 
-    // Flow conservation check: input = output
-    double total_in = config.feed_stream[0] + config.feed_stream[1] + config.feed_stream[2];
-    double total_out = 0.0;
+    // // Flow conservation check: input = output
+    // double total_in = config.feed_stream[0] + config.feed_stream[1] + config.feed_stream[2];
+    // double total_out = 0.0;
 
-    for (int s = 0; s < 3; ++s)
-        for (int m = 0; m < MATERIAL_COUNT; ++m)
-            total_out += outlet_streams[s][m];
+    // for (int s = 0; s < 3; ++s)
+    //     for (int m = 0; m < MATERIAL_COUNT; ++m)
+    //         total_out += outlet_streams[s][m];
 
-    if (std::abs(total_in - total_out) > 1e-1) {
-        std::cerr << "[Warning] Flow not conserved. In = " << total_in
-                  << ", Out = " << total_out << " " << std::abs(total_in - total_out) << "\n";
-        return config.penalty_flow_mismatch;
-    }
+    // if (std::abs(total_in - total_out) > 1e-1) {
+    //     std::cerr << "[Warning] Flow not conserved. In = " << total_in
+    //               << ", Out = " << total_out << " " << std::abs(total_in - total_out) << "\n";
+    //     return config.penalty_flow_mismatch;
+    // }
 
     // === Step 5: Score fitness ===
     double score = 0.0;

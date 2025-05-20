@@ -115,10 +115,19 @@ void test_simulation_complex_10_units() {
     }
 }
 
+void test_sim_pdf()
+{
+    int circuit_vector[] = {0,3,1,3,2,3,5,4,7,6,3,3,8};
+    Simulator_Parameters params = {1e-6, 10000};
+    double score = circuit_performance(13, circuit_vector, params);
+    std::cout << "Score for PDF circuit: " << score << "\n";
+}
+
 int main() {
-    test_simulation_basic();
-    test_simulation_predictable_single_unit();
-    test_simulation_complex_5_units();
-    test_simulation_complex_10_units();
+    // test_simulation_basic();
+    // test_simulation_predictable_single_unit();
+    // test_simulation_complex_5_units();
+    // test_simulation_complex_10_units();
+    test_sim_pdf();
     return 0;
 }

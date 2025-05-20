@@ -1,6 +1,6 @@
 # Simulation control
-MAX_ITERATIONS = 1000
-TOLERANCE = 0.01
+MAX_ITERATIONS = 10000
+TOLERANCE = 0.00001
 
 # Feed values
 FEED_PAL = 8.0
