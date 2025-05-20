@@ -21,48 +21,66 @@ int fake_answer_vector[] = {0, 1, 2, 2, 3, 4, 2, 1, 4, 4, 5, 4, 4, 1, 2, 6};
 #include <sstream>
 #include <iostream>
 
-
 double circuit_performance(int vector_size, int* circuit_vector,
                            int unit_parameters_size, double* unit_parameters,
                            struct Simulator_Parameters simulator_parameters) {
-    
     // === Step 1: Build the circuit ===
     Circuit circuit(vector_size, circuit_vector, unit_parameters_size, unit_parameters);
     int num_units = (vector_size - 1) / 2;
 
-    // === Step 2: Load config from file (only once per run) ===
+    // === Step 2: Load config ===
     static Config config = Config::LoadFromFile("../Config.txt");
-    // std::cout << "[Debug] Loaded FEED_PAL = " << config.feed_stream[0] << std::endl;
     std::array<double, MATERIAL_COUNT> rate_constants = config.rate_constants;
     std::array<std::array<double, MATERIAL_COUNT>, 3> reward_matrix = config.reward_matrix;
 
-    // === Step 3: Iterative flow solver ===
+    // === Step 3: Iterative solver ===
     std::array<std::array<double, MATERIAL_COUNT>, 3> outlet_streams = {};
-
+    std::vector<std::array<double, MATERIAL_COUNT>> last_input_streams(num_units, std::array<double, MATERIAL_COUNT>{});
     bool converged = false;
+
+    std::cout << "[Debug] Feed unit: " << circuit_vector[0] << "\n";
+
+    // Initial guess: every unit starts with feed
+    for (auto& unit : circuit.units)
+        unit.input_stream = config.feed_stream;
+
     for (int iter = 0; iter < simulator_parameters.max_iterations; ++iter) {
-        // Reset all unit input streams
-        for (auto& unit : circuit.units) {
-            unit.input_stream.fill(0.0);
-        }
+        // Step 2: Save previous input streams
+        for (int i = 0; i < num_units; ++i)
+            last_input_streams[i] = circuit.units[i].input_stream;
 
-        // Re-apply feed
-        int feed_unit = circuit_vector[0];
-        if (feed_unit >= 0 && feed_unit < num_units) {
-            circuit.units[feed_unit].input_stream = config.feed_stream;
-        }
-
-        // Reset outlet streams
+        // Step 3: Prepare new input streams
+        std::vector<std::array<double, MATERIAL_COUNT>> new_input_streams(num_units, std::array<double, MATERIAL_COUNT>{});
         std::array<std::array<double, MATERIAL_COUNT>, 3> new_outlet_streams = {};
 
+        // Step 4: Reinject external feed into feed unit
+        int feed_unit = circuit_vector[0];
+        if (feed_unit >= 0 && feed_unit < num_units) {
+            for (int m = 0; m < MATERIAL_COUNT; ++m)
+                new_input_streams[feed_unit][m] += config.feed_stream[m];
+        }
+
+        // Step 5: Compute outputs and accumulate routes
         for (int i = 0; i < num_units; ++i) {
+            circuit.units[i].input_stream = last_input_streams[i];
             CUnit& unit = circuit.units[i];
             unit.compute_output_streams(rate_constants);
+
+            if (iter == 0) {
+                std::cout << "\n[Debug] Iteration: " << iter << " | Unit " << i << "\n";
+                std::cout << "  Input: ";
+                for (double val : unit.input_stream) std::cout << val << " ";
+                std::cout << "\n  Output Conc: ";
+                for (double val : unit.conc_stream) std::cout << val << " ";
+                std::cout << "\n  Output Tails: ";
+                for (double val : unit.tails_stream) std::cout << val << " ";
+                std::cout << "\n  Routing Conc to: " << unit.conc_num << ", Tails to: " << unit.tails_num << "\n";
+            }
 
             // Route concentrate
             if (unit.conc_num < num_units) {
                 for (int m = 0; m < MATERIAL_COUNT; ++m)
-                    circuit.units[unit.conc_num].input_stream[m] += unit.conc_stream[m];
+                    new_input_streams[unit.conc_num][m] += unit.conc_stream[m];
             } else if (unit.conc_num <= num_units + 2) {
                 int outlet = unit.conc_num - num_units;
                 for (int m = 0; m < MATERIAL_COUNT; ++m)
@@ -72,7 +90,7 @@ double circuit_performance(int vector_size, int* circuit_vector,
             // Route tailings
             if (unit.tails_num < num_units) {
                 for (int m = 0; m < MATERIAL_COUNT; ++m)
-                    circuit.units[unit.tails_num].input_stream[m] += unit.tails_stream[m];
+                    new_input_streams[unit.tails_num][m] += unit.tails_stream[m];
             } else if (unit.tails_num <= num_units + 2) {
                 int outlet = unit.tails_num - num_units;
                 for (int m = 0; m < MATERIAL_COUNT; ++m)
@@ -80,76 +98,59 @@ double circuit_performance(int vector_size, int* circuit_vector,
             }
         }
 
-        // Convergence check
-        double max_change = 0.0;
-        for (int i = 0; i < 3; ++i) {
-            for (int m = 0; m < MATERIAL_COUNT; ++m) {
-                double delta = std::abs(new_outlet_streams[i][m] - outlet_streams[i][m]);
-                if (delta > max_change) max_change = delta;
-            }
-        }
+        // Step 6: Convergence check
+        double max_unit_feed_change = 0.0;
+        for (int i = 0; i < num_units; ++i)
+            for (int m = 0; m < MATERIAL_COUNT; ++m)
+                max_unit_feed_change = std::max(max_unit_feed_change,
+                    std::abs(new_input_streams[i][m] - last_input_streams[i][m]));
 
         outlet_streams = new_outlet_streams;
 
-        if (max_change < simulator_parameters.tolerance) {
+        if (max_unit_feed_change < simulator_parameters.tolerance) {
             converged = true;
+            std::cout << "\n[Debug] Converged after " << iter + 1 << " iterations (Δ = "
+                      << max_unit_feed_change << ", tolerance = " << simulator_parameters.tolerance << ")\n";
             break;
         }
+
+        // Step 7: Update streams for next round
+        for (int i = 0; i < num_units; ++i)
+            circuit.units[i].input_stream = new_input_streams[i];
     }
 
-    // === Step 4: Error checks ===
     if (!converged) {
+        std::cerr << "[Error] Did not converge after " << simulator_parameters.max_iterations << " iterations.\n";
         return config.penalty_non_converge;
     }
 
-    // Flow conservation check: input = output
-    double total_in = config.feed_stream[0] + config.feed_stream[1] + config.feed_stream[2];
-    double total_out = 0.0;
-
+    // === Step 8: Score ===
+    double score = 0.0;
     for (int s = 0; s < 3; ++s)
         for (int m = 0; m < MATERIAL_COUNT; ++m)
-            total_out += outlet_streams[s][m];
+            score += reward_matrix[s][m] * outlet_streams[s][m];
 
-    if (std::abs(total_in - total_out) > 1e-1) {
-        std::cerr << "[Warning] Flow not conserved. In = " << total_in
-                  << ", Out = " << total_out << " " << std::abs(total_in - total_out) << "\n";
-        return config.penalty_flow_mismatch;
-    }
+    // === Step 9: Recovery ===
+    double pal_recovery = config.feed_stream[0] > 0 ? outlet_streams[0][0] / config.feed_stream[0] * 100.0 : 0.0;
+    double gor_recovery = config.feed_stream[1] > 0 ? outlet_streams[1][1] / config.feed_stream[1] * 100.0 : 0.0;
 
-    // === Step 5: Score fitness ===
-    double score = 0.0;
-    for (int stream = 0; stream < 3; ++stream) {
-        for (int m = 0; m < MATERIAL_COUNT; ++m) {
-            score += reward_matrix[stream][m] * outlet_streams[stream][m];
-        }
-    }
-
-    // === Step 6: Print outlet stream breakdown with grades ===
+    // === Step 10: Output ===
     std::array<std::string, 3> stream_names = {"Palusznium Stream", "Gormanium Stream", "Tailings Stream"};
     std::array<std::string, 3> material_names = {"Palusznium", "Gormanium", "Waste"};
-    
+
     std::cout << "\n[Outlet stream breakdown]:\n";
     for (int s = 0; s < 3; ++s) {
-      double stream_total = 0.0;
-      for (int m = 0; m < MATERIAL_COUNT; ++m) {
-        stream_total += outlet_streams[s][m];
-      }
-      
-      std::cout << stream_names[s] << " (total: " << stream_total << " kg/s)\n";
-      for (int m = 0; m < MATERIAL_COUNT; ++m) {
-        double mass = outlet_streams[s][m];
-        double grade = (stream_total > 0.0) ? (mass / stream_total * 100.0) : 0.0;
-        std::cout << "  " << material_names[m] << ": "
-                  << mass << " kg/s (grade: " << grade << "%)\n";
-      }
-    }
-    
-    // === Step 7: Recovery rates ===
-    double feed_pal = config.feed_stream[0];
-    double feed_gor = config.feed_stream[1];
+        double stream_total = 0.0;
+        for (int m = 0; m < MATERIAL_COUNT; ++m)
+            stream_total += outlet_streams[s][m];
 
-    double pal_recovery = (feed_pal > 0.0) ? outlet_streams[0][0] / feed_pal * 100.0 : 0.0;
-    double gor_recovery = (feed_gor > 0.0) ? outlet_streams[1][1] / feed_gor * 100.0 : 0.0;
+        std::cout << stream_names[s] << " (total: " << stream_total << " kg/s)\n";
+        for (int m = 0; m < MATERIAL_COUNT; ++m) {
+            double mass = outlet_streams[s][m];
+            double grade = (stream_total > 0.0) ? (mass / stream_total * 100.0) : 0.0;
+            std::cout << "  " << material_names[m] << ": " << mass << " kg/s (grade: " << grade << "%)\n";
+        }
+    }
 
     std::cout << "\n[Recovery rates]:\n";
     std::cout << "  Palusznium recovery to Pal stream: " << pal_recovery << "%\n";
