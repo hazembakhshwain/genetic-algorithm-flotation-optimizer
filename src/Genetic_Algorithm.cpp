@@ -301,26 +301,85 @@ std::vector<std::pair<std::vector<int>, std::vector<double>>> GeneticAlgorithm::
   std::vector<std::pair<std::vector<int>, std::vector<double>>> selected;
   selected.reserve(population.size());
 
-  // Use tournament selection instead of roulette wheel for better performance
-  const int tournament_size = 3;
+  // Use either tournament or roulette wheel selection based on params
+  if (_params.selection_method == AlgorithmParameters::SelectionMethod::TOURNAMENT) {
+    // Tournament selection (existing implementation)
+    const int tournament_size = 3;
 
-  for (int i = 0; i < _params.population_size; ++i)
-  {
-    int best_idx = randint(0, population.size());
-    double best_fitness = fitness_scores[best_idx];
-
-    // Tournament selection
-    for (int j = 1; j < tournament_size; ++j)
+    for (int i = 0; i < _params.population_size; ++i)
     {
-      int candidate_idx = randint(0, population.size());
-      if (fitness_scores[candidate_idx] > best_fitness)
-      {
-        best_idx = candidate_idx;
-        best_fitness = fitness_scores[candidate_idx];
-      }
-    }
+      int best_idx = randint(0, population.size());
+      double best_fitness = fitness_scores[best_idx];
 
-    selected.push_back(population[best_idx]);
+      // Tournament selection
+      for (int j = 1; j < tournament_size; ++j)
+      {
+        int candidate_idx = randint(0, population.size());
+        if (fitness_scores[candidate_idx] > best_fitness)
+        {
+          best_idx = candidate_idx;
+          best_fitness = fitness_scores[candidate_idx];
+        }
+      }
+
+      selected.push_back(population[best_idx]);
+    }
+  }
+  else {
+    // Roulette wheel selection (fitness-proportional)
+    
+    // Find minimum fitness (to handle negative fitness values)
+    double min_fitness = *std::min_element(fitness_scores.begin(), fitness_scores.end());
+    
+    // Shift fitness values to be non-negative
+    std::vector<double> adjusted_fitness(fitness_scores.size());
+    for (size_t i = 0; i < fitness_scores.size(); ++i) {
+      // Add a small constant to prevent zero probabilities
+      adjusted_fitness[i] = std::max(0.0, fitness_scores[i] - min_fitness + 1e-6);
+    }
+    
+    // Calculate sum for normalization
+    double sum_fitness = std::accumulate(adjusted_fitness.begin(), adjusted_fitness.end(), 0.0);
+    
+    // Handle edge case if all individuals have zero fitness
+    if (sum_fitness <= 0.0) {
+      // Fall back to uniform selection
+      for (int i = 0; i < _params.population_size; ++i) {
+        int idx = randint(0, population.size());
+        selected.push_back(population[idx]);
+      }
+      return selected;
+    }
+    
+    // Create cumulative probability distribution
+    std::vector<double> cumulative_probs(adjusted_fitness.size());
+    double cumulative = 0.0;
+    
+    for (size_t i = 0; i < adjusted_fitness.size(); ++i) {
+      cumulative += adjusted_fitness[i] / sum_fitness;
+      cumulative_probs[i] = cumulative;
+    }
+    
+    // Fix last probability to be exactly 1.0 to avoid floating point errors
+    if (!cumulative_probs.empty()) {
+      cumulative_probs.back() = 1.0;
+    }
+    
+    // Select parents using roulette wheel
+    for (int i = 0; i < _params.population_size; ++i) {
+      double rand_val = randreal(0.0, 1.0);
+      
+      // Binary search to find the selected individual
+      auto it = std::lower_bound(cumulative_probs.begin(), cumulative_probs.end(), rand_val);
+      int selected_idx = std::distance(cumulative_probs.begin(), it);
+      
+      // Ensure valid index
+      if (selected_idx >= static_cast<int>(population.size())) {
+        selected_idx = population.size() - 1;
+      }
+      
+      selected.push_back(population[selected_idx]);
+    }
   }
 
   return selected;

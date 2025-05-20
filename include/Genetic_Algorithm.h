@@ -22,6 +22,12 @@ public:
         // Optional verbose output
         bool verbose;
 
+        // Selection method for parent selection
+        enum class SelectionMethod {
+            TOURNAMENT,
+            ROULETTE
+        } selection_method;
+
         AlgorithmParameters(
             int max_iter = 1000,
             int pop_size = 100,
@@ -32,7 +38,8 @@ public:
             population_size(pop_size),
             mutation_rate(mut_rate),
             crossover_rate(cross_rate),
-            verbose(verb) {}
+            verbose(verb),
+            selection_method(SelectionMethod::TOURNAMENT) {}
     };
 
     // Type definitions for fitness and validity functions
