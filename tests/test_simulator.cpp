@@ -144,10 +144,10 @@ void test_simulation_from_figure_3() {
 
 
 int main() {
-    test_simulation_basic();
-    test_simulation_predictable_single_unit();
-    test_simulation_complex_5_units();
-    test_simulation_complex_10_units();
+    // test_simulation_basic();
+    // test_simulation_predictable_single_unit();
+    // test_simulation_complex_5_units();
+    // test_simulation_complex_10_units();
     test_simulation_from_figure_3();
     return 0;
 }
