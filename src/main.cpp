@@ -36,7 +36,8 @@ int main(int argc, char* argv[]) {
 
     // === Validity Function ===
     auto validity_func = [](int n, int* vec, int, double*) -> bool {
-        return Circuit::check_validity(n, vec);
+        Circuit circuit(n, vec);  // Create a temporary Circuit object
+        return circuit.check_validity(n, vec);
     };
 
     // === Launch GA ===
