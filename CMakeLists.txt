@@ -10,6 +10,12 @@ include_directories(include)
 add_subdirectory(src)
 
 # add the tests
+# OpenMP support
+find_package(OpenMP)
+if(OpenMP_CXX_FOUND)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+endif()
+
 include(CTest)
 enable_testing()
 add_subdirectory(tests)
