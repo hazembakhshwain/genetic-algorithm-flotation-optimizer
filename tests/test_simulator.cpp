@@ -28,7 +28,6 @@ void test_simulation_basic() {
 }
 
 void test_simulation_predictable_single_unit() {
-    // Circuit:
     // Feed → Unit 0
     // Unit 0 conc → Palusznium stream (index 1)
     // Unit 0 tails → Tailings stream (index 3)
