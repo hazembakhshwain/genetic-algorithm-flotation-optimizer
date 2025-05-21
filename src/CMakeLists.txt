@@ -7,6 +7,7 @@ set_target_properties( geneticAlgorithm
     CXX_STANDARD 17
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
 )
+target_compile_options(geneticAlgorithm PRIVATE -O3)
 
 # build the circuit simulator as a testable library
 
@@ -16,6 +17,7 @@ set_target_properties( circuitSimulator
     CXX_STANDARD 17
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
 )
+target_compile_options(circuitSimulator PRIVATE -O3)
 
 # build the executable
 
@@ -27,3 +29,4 @@ set_target_properties( Circuit_Optimizer
     CXX_STANDARD 17
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
+target_compile_options(Circuit_Optimizer PRIVATE -O3)
