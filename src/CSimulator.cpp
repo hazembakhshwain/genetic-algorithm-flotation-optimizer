@@ -142,10 +142,29 @@ double circuit_performance(int vector_size, int* circuit_vector,
 
 // overloaded function assuming default unit parameters of 1.0
 double circuit_performance(int vector_size, int* circuit_vector) {
-    return circuit_performance(vector_size, circuit_vector, 0, nullptr, default_simulator_parameters);
+    int num_parameters = (vector_size - 1) / 2;
+    double* parameters = new double[num_parameters];
+    for (int i = 0; i < num_parameters; ++i) {
+        parameters[i] = 1.0;
+    }
+
+    double result = circuit_performance(vector_size, circuit_vector,
+                                        num_parameters, parameters,
+                                        default_simulator_parameters);
+
+    delete[] parameters;
+    return result;
 }
 
 double circuit_performance(int vector_size, int* circuit_vector,
                            struct Simulator_Parameters simulator_parameters) {
-    return circuit_performance(vector_size, circuit_vector, 0, nullptr, simulator_parameters);
+    int num_params = (vector_size - 1) / 2;
+    double* default_params = new double[num_params];
+    for (int i = 0; i < num_params; ++i) {
+        default_params[i] = 1.0;
+    }
+
+    double result = circuit_performance(vector_size, circuit_vector, num_params, default_params, simulator_parameters);
+    delete[] default_params;
+    return result;
 }
