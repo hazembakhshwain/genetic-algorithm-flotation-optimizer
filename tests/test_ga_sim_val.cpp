@@ -33,6 +33,33 @@ double CircuitPerformanceWrapper(int vector_size, int* circuit_vector) {
     return circuit_performance(vector_size, circuit_vector, params);
 }
 
+// Function for variable volume optimization
+double VariableVolumeCircuitFitness(int int_vector_size, int* circuit_vector,
+                                   int real_vector_size, double* volume_params) {
+    // First check validity
+    if (!CircuitValidityWrapper(int_vector_size, circuit_vector)) {
+        return -24000.0; // Worst possible fitness for invalid circuit
+    }
+    
+    // Calculate number of units
+    int num_units = (int_vector_size - 1) / 2;
+    
+    // Create simulator parameters with volumes
+    Simulator_Parameters params = {
+        1e-6,            // convergence tolerance
+        1000,            // max iterations
+    };
+    
+    return circuit_performance(int_vector_size, circuit_vector,
+                                 real_vector_size, volume_params, params);
+}
+
+// Validity check for mixed optimization
+bool MixedValidityCheck(int int_vector_size, int* circuit_vector,
+                       int real_vector_size, double* volume_params) {
+    return CircuitValidityWrapper(int_vector_size, circuit_vector);
+}
+
 // Helper function to print circuit analysis
 void PrintCircuitAnalysis(const std::vector<int>& circuit_vector, 
                          const std::vector<double>& volumes,
@@ -135,8 +162,74 @@ int main() {
         std::cerr << "❌ Fixed Volume Optimization Failed with code: " << result << "\n";
     }
     
+    // Now run the variable volume optimization
+    std::cout << "\n>>> Running Variable Volume Circuit Optimization\n";
+    
+    // Initialize with mid-range volumes (β = 0.5 → V = 11.25 m³ each)
+    double* initial_volumes = new double[real_vector_size];
+    for (int i = 0; i < real_vector_size; i++) {
+        initial_volumes[i] = 0.5;  // Start with middle volume parameter
+    }
+    
+    GeneticAlgorithm::AlgorithmParameters variable_params;
+    variable_params.population_size = config.population_size;
+    variable_params.max_iterations = config.GA_max_iterations;
+    variable_params.mutation_rate = config.mutation_rate;
+    variable_params.crossover_rate = config.crossover_rate;
+    variable_params.verbose = false;
+    // variable_params.convergence_threshold = 1e-6;
+    // variable_params.convergence_generations = 10;
+    
+    // Set integer bounds (same as before)
+    for (int i = 0; i < int_vector_size; ++i) {
+        if (i == 0) {
+            variable_params.int_bounds.emplace_back(0, num_units - 1);
+        } else {
+            variable_params.int_bounds.emplace_back(0, num_units + 2);
+        }
+    }
+    
+    // Set real bounds: volume parameters β ∈ [0, 1]
+    for (int i = 0; i < real_vector_size; ++i) {
+        variable_params.real_bounds.emplace_back(0.0, 1.0);
+    }
+    
+    // Initialize and run genetic algorithm for variable volume optimization
+    GeneticAlgorithm variable_ga(
+        int_vector_size, initial_circuit,
+        real_vector_size, initial_volumes,
+        VariableVolumeCircuitFitness, MixedValidityCheck, variable_params
+    );
+    
+    result = variable_ga.optimize();
+    if (result == 0) {
+        std::cout << "✅ Variable Volume Optimization Success!\n";
+        auto best_circuit = variable_ga.getBestIntSolution();
+        auto best_volumes_params = variable_ga.getBestRealSolution();
+        double best_fitness = variable_ga.getBestFitness();
+        
+        // Convert volume parameters to actual volumes
+        std::vector<double> best_volumes(num_units);
+        const double V_min = 2.5, V_max = 20.0;
+        for (int i = 0; i < num_units; i++) {
+            best_volumes[i] = V_min + (V_max - V_min) * best_volumes_params[i];
+        }
+        
+        PrintCircuitAnalysis(best_circuit, best_volumes, best_fitness, num_units);
+        
+        std::cout << "\nVolume Parameters (β):\n";
+        for (int i = 0; i < num_units; i++) {
+            std::cout << "Unit " << i << ": β=" << std::setprecision(3) 
+                      << best_volumes_params[i] << " → V=" << std::setprecision(1) 
+                      << best_volumes[i] << " m³\n";
+        }
+    } else {
+        std::cerr << "❌ Variable Volume Optimization Failed with code: " << result << "\n";
+    }
+    
     // Cleanup
     delete[] initial_circuit;
+    delete[] initial_volumes;
     
     std::cout << "\n=== Optimization Complete ===\n";
     return 0;
