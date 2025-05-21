@@ -179,7 +179,7 @@ void GeneticAlgorithm::initializePopulation()
   _population.reserve(_params.population_size);
 
   int attempts = 0;
-  const int max_attempts = _params.population_size * 10; // Allow multiple attempts
+  const int max_attempts = _params.population_size * 50; // Allow multiple attempts
 
   for (int i = 0; i < _params.population_size && attempts < max_attempts; ++attempts)
   {
