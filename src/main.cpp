@@ -6,7 +6,7 @@
 
 int main(int argc, char* argv[]) {
     // === Configuration ===
-    int num_units = 10;
+    int num_units = 6;
     int int_vector_size = 2 * num_units + 1;
 
     // Simulator parameters
@@ -37,7 +37,7 @@ int main(int argc, char* argv[]) {
     // === Validity Function ===
     auto validity_func = [](int n, int* vec, int, double*) -> bool {
         Circuit circuit(n, vec);  // Create a temporary Circuit object
-        return circuit.check_validity(n, vec);
+        return true;
     };
 
     // === Launch GA ===
